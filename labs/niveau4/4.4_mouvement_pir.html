@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 4.4 - Capteur de Mouvement PIR | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .detection-zone { position: relative; width: 100%; height: 300px; background: radial-gradient(ellipse at bottom center, rgba(39,174,96,0.2) 0%, transparent 70%); border-radius: 8px; overflow: hidden; }
+        .pir-sensor { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); width: 60px; height: 40px; background: #27ae60; border-radius: 30px 30px 5px 5px; }
+        .pir-dome { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 40px; height: 30px; background: rgba(255,255,255,0.3); border-radius: 50%; }
+        .person { position: absolute; width: 40px; height: 80px; cursor: move; transition: left 0.1s; }
+        .person-body { width: 100%; height: 100%; background: #e74c3c; border-radius: 20px 20px 5px 5px; }
+        .person-head { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); width: 25px; height: 25px; background: #e74c3c; border-radius: 50%; }
+        .detection-indicator { position: absolute; top: 20px; right: 20px; padding: 1rem; background: var(--bg-card); border-radius: 8px; text-align: center; }
+        .indicator-led { width: 30px; height: 30px; border-radius: 50%; margin: 0 auto 0.5rem; transition: all 0.3s; }
+        .wave-ring { position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); border: 2px solid rgba(39,174,96,0.5); border-radius: 50%; animation: expand 2s infinite; }
+        @keyframes expand { 0% { width: 60px; height: 30px; opacity: 1; } 100% { width: 400px; height: 200px; opacity: 0; margin-left: -170px; margin-bottom: -85px; } }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div><span class="lab-number">Lab 4.4</span><h1>Capteur de Mouvement PIR</h1></div>
+        <nav class="nav-links">
+            <a href="4.3_temperature.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="../niveau5/5.1_i2c.html">Niveau 5 →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="card">
+            <h2>👁️ Zone de détection</h2>
+            <div class="detection-zone" id="detection-zone">
+                <div class="pir-sensor"><div class="pir-dome"></div></div>
+                <div class="wave-ring" id="wave1"></div>
+                <div class="wave-ring" id="wave2" style="animation-delay: 0.5s;"></div>
+                <div class="person" id="person" style="left: 50px; bottom: 80px;">
+                    <div class="person-head"></div>
+                    <div class="person-body"></div>
+                </div>
+                <div class="detection-indicator">
+                    <div class="indicator-led" id="led" style="background: #333;"></div>
+                    <div id="status" style="color: #888;">Pas de mouvement</div>
+                </div>
+            </div>
+            <p style="text-align: center; color: var(--text-muted); margin-top: 0.5rem;">Déplacez la personne dans la zone de détection</p>
+
+            <div class="results" style="margin-top: 1rem;">
+                <div class="result-row"><span class="result-label">État GPIO</span><span class="result-value" id="gpio-state">LOW (0)</span></div>
+                <div class="result-row"><span class="result-label">Détections</span><span class="result-value" id="detection-count">0</span></div>
+                <div class="result-row"><span class="result-label">Dernière détection</span><span class="result-value" id="last-detection">-</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>⚙️ Paramètres HC-SR501</h2>
+            <div class="control-group">
+                <label>Sensibilité (portée) :</label>
+                <div class="value-display"><span id="sens-val">5</span> m</div>
+                <input type="range" id="sensitivity" min="3" max="7" value="5" oninput="document.getElementById('sens-val').textContent=this.value">
+            </div>
+            <div class="control-group">
+                <label>Temps de maintien :</label>
+                <div class="value-display"><span id="delay-val">5</span> s</div>
+                <input type="range" id="delay" min="3" max="300" value="5" oninput="document.getElementById('delay-val').textContent=this.value">
+            </div>
+            <div class="info-box">
+                <p>Le HC-SR501 maintient la sortie HIGH pendant le temps configuré après la dernière détection.</p>
+            </div>
+        </div>
+
+        <div class="card full-width">
+            <h2>📚 Implémentation</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 1rem;">
+                <div>
+                    <h3>Câblage</h3>
+                    <pre style="background: #0a0a1a; padding: 1rem; border-radius: 8px; color: #aaa;">
+HC-SR501    Raspberry Pi
+─────────────────────────
+VCC    ──── 5V
+GND    ──── GND
+OUT    ──── GPIO 17
+
+Réglages sur le module:
+- Potard gauche: Sensibilité
+- Potard droit: Temps de maintien
+- Jumper: H=répétition, L=une fois</pre>
+                </div>
+                <div>
+                    <h3>Code Python</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> MotionSensor
+<span class="keyword">from</span> signal <span class="keyword">import</span> pause
+
+pir = MotionSensor(<span class="number">17</span>)
+
+<span class="keyword">def</span> <span class="function">motion_detected</span>():
+    <span class="function">print</span>(<span class="string">"Mouvement détecté!"</span>)
+
+<span class="keyword">def</span> <span class="function">motion_stopped</span>():
+    <span class="function">print</span>(<span class="string">"Plus de mouvement"</span>)
+
+pir.when_motion = motion_detected
+pir.when_no_motion = motion_stopped
+
+pause()
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer"><p>Labs Interactifs Raspberry Pi</p></footer>
+
+    <script>
+        const zone = document.getElementById('detection-zone');
+        const person = document.getElementById('person');
+        const led = document.getElementById('led');
+        const status = document.getElementById('status');
+        let isDragging = false;
+        let detectionCount = 0;
+        let isDetected = false;
+
+        person.addEventListener('mousedown', () => isDragging = true);
+        document.addEventListener('mouseup', () => isDragging = false);
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const rect = zone.getBoundingClientRect();
+            const x = e.clientX - rect.left - 20;
+            const y = rect.bottom - e.clientY - 40;
+            person.style.left = Math.max(0, Math.min(rect.width - 40, x)) + 'px';
+            person.style.bottom = Math.max(80, Math.min(rect.height - 100, y)) + 'px';
+            checkDetection();
+        });
+
+        function checkDetection() {
+            const personX = parseInt(person.style.left);
+            const centerX = zone.offsetWidth / 2;
+            const distance = Math.abs(personX - centerX + 20);
+            const detected = distance < 150;
+
+            if (detected && !isDetected) {
+                detectionCount++;
+                document.getElementById('detection-count').textContent = detectionCount;
+                document.getElementById('last-detection').textContent = new Date().toLocaleTimeString();
+            }
+
+            isDetected = detected;
+            led.style.background = detected ? '#27ae60' : '#333';
+            led.style.boxShadow = detected ? '0 0 20px #27ae60' : 'none';
+            status.textContent = detected ? 'MOUVEMENT DÉTECTÉ!' : 'Pas de mouvement';
+            status.style.color = detected ? '#27ae60' : '#888';
+            document.getElementById('gpio-state').textContent = detected ? 'HIGH (1)' : 'LOW (0)';
+            document.getElementById('gpio-state').style.color = detected ? '#27ae60' : '#888';
+        }
+    </script>
+</body>
+</html>

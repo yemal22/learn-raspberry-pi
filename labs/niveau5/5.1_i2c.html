@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 5.1 - Communication I2C | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .i2c-bus { display: flex; flex-direction: column; gap: 10px; padding: 1.5rem; background: #0a0a1a; border-radius: 8px; }
+        .bus-line { display: flex; align-items: center; gap: 1rem; }
+        .line-label { min-width: 50px; font-weight: bold; }
+        .line-wire { flex: 1; height: 4px; background: #444; position: relative; border-radius: 2px; }
+        .device { padding: 0.5rem 1rem; border-radius: 8px; background: var(--bg-card); border: 2px solid var(--border); cursor: pointer; transition: all 0.3s; }
+        .device:hover, .device.active { border-color: var(--accent); background: rgba(0,184,148,0.1); }
+        .timing-display { background: #001a00; border-radius: 8px; padding: 10px; overflow-x: auto; }
+        .address-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+        .addr-cell { padding: 8px; text-align: center; background: var(--bg-input); border-radius: 4px; font-family: monospace; font-size: 0.85rem; }
+        .addr-cell.found { background: #27ae60; color: white; }
+        .addr-cell.reserved { background: #e74c3c; color: white; opacity: 0.5; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div><span class="lab-number">Lab 5.1</span><h1>Communication I2C</h1></div>
+        <nav class="nav-links">
+            <a href="../niveau4/4.4_mouvement_pir.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="5.2_spi.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="card">
+            <h2>🔌 Bus I2C</h2>
+            <div class="i2c-bus">
+                <div class="bus-line">
+                    <span class="line-label" style="color: #e74c3c;">VCC</span>
+                    <div class="line-wire" style="background: #e74c3c;"></div>
+                    <span style="color: #888;">3.3V</span>
+                </div>
+                <div class="bus-line">
+                    <span class="line-label" style="color: #3498db;">SDA</span>
+                    <div class="line-wire" style="background: #3498db;" id="sda-line"></div>
+                    <span style="color: #888;">GPIO 2 (Pin 3)</span>
+                </div>
+                <div class="bus-line">
+                    <span class="line-label" style="color: #f39c12;">SCL</span>
+                    <div class="line-wire" style="background: #f39c12;" id="scl-line"></div>
+                    <span style="color: #888;">GPIO 3 (Pin 5)</span>
+                </div>
+                <div class="bus-line">
+                    <span class="line-label" style="color: #2c3e50;">GND</span>
+                    <div class="line-wire" style="background: #2c3e50;"></div>
+                    <span style="color: #888;">Masse</span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin-top: 1rem;">
+                <div class="device" id="dev-oled" onclick="selectDevice('oled')">📺 OLED 0x3C</div>
+                <div class="device" id="dev-bmp" onclick="selectDevice('bmp')">🌡️ BMP280 0x76</div>
+                <div class="device" id="dev-rtc" onclick="selectDevice('rtc')">⏰ RTC 0x68</div>
+                <div class="device" id="dev-mpu" onclick="selectDevice('mpu')">🎯 MPU6050 0x68</div>
+            </div>
+
+            <div class="info-box warning" style="margin-top: 1rem;">
+                <p>⚠️ Plusieurs appareils peuvent partager le même bus, mais chacun doit avoir une <strong>adresse unique</strong>. Certains modules permettent de changer l'adresse via des ponts de soudure.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🔍 Scanner d'adresses (i2cdetect)</h2>
+            <p style="margin-bottom: 1rem;">Simulation de <code>i2cdetect -y 1</code></p>
+            <div class="address-grid" id="address-grid"></div>
+            <div class="results" style="margin-top: 1rem;">
+                <div class="result-row"><span class="result-label">Appareils trouvés</span><span class="result-value" id="devices-found">2</span></div>
+            </div>
+            <button class="btn" onclick="scanBus()" style="margin-top: 1rem; width: 100%;">🔄 Scanner le bus I2C</button>
+        </div>
+
+        <div class="card full-width">
+            <h2>📚 Code Python</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 1rem;">
+                <div>
+                    <h3>Écran OLED SSD1306</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> luma.oled.device <span class="keyword">import</span> ssd1306
+<span class="keyword">from</span> luma.core.interface.serial <span class="keyword">import</span> i2c
+<span class="keyword">from</span> PIL <span class="keyword">import</span> Image, ImageDraw, ImageFont
+
+serial = i2c(port=<span class="number">1</span>, address=<span class="number">0x3C</span>)
+oled = ssd1306(serial)
+
+<span class="keyword">with</span> canvas(oled) <span class="keyword">as</span> draw:
+    draw.text((<span class="number">0</span>, <span class="number">0</span>), <span class="string">"Hello Pi!"</span>, fill=<span class="string">"white"</span>)
+                    </div>
+                </div>
+                <div>
+                    <h3>Capteur BMP280</h3>
+                    <div class="code-block">
+<span class="keyword">import</span> smbus2
+<span class="keyword">import</span> bmp280
+
+bus = smbus2.SMBus(<span class="number">1</span>)
+sensor = bmp280.BMP280(i2c_dev=bus, i2c_addr=<span class="number">0x76</span>)
+
+temp = sensor.get_temperature()
+pressure = sensor.get_pressure()
+
+<span class="function">print</span>(<span class="string">f"{temp:.1f}°C, {pressure:.0f}hPa"</span>)
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">Caractéristiques I2C</h3>
+            <table class="truth-table">
+                <tr><td>Type</td><td>Bus série synchrone, half-duplex</td></tr>
+                <tr><td>Lignes</td><td>SDA (données) + SCL (horloge)</td></tr>
+                <tr><td>Vitesse</td><td>100 kHz (standard), 400 kHz (fast), 3.4 MHz (high-speed)</td></tr>
+                <tr><td>Adressage</td><td>7 bits (0x00-0x7F) ou 10 bits</td></tr>
+                <tr><td>Appareils max</td><td>127 (théorique), ~20 en pratique</td></tr>
+            </table>
+        </div>
+    </main>
+
+    <footer class="footer"><p>Labs Interactifs Raspberry Pi</p></footer>
+
+    <script>
+        const devices = { oled: 0x3C, bmp: 0x76, rtc: 0x68, mpu: 0x69 };
+        const foundAddresses = new Set([0x3C, 0x76]);
+        const reservedAddresses = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x78, 0x79, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F];
+
+        function initGrid() {
+            const grid = document.getElementById('address-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < 128; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'addr-cell';
+                cell.id = 'addr-' + i;
+                cell.textContent = i < 0x10 ? '0' + i.toString(16) : i.toString(16);
+                if (reservedAddresses.includes(i)) cell.classList.add('reserved');
+                grid.appendChild(cell);
+            }
+            updateGrid();
+        }
+
+        function updateGrid() {
+            document.querySelectorAll('.addr-cell').forEach(cell => cell.classList.remove('found'));
+            foundAddresses.forEach(addr => {
+                const cell = document.getElementById('addr-' + addr);
+                if (cell) cell.classList.add('found');
+            });
+            document.getElementById('devices-found').textContent = foundAddresses.size;
+        }
+
+        function selectDevice(dev) {
+            document.querySelectorAll('.device').forEach(d => d.classList.remove('active'));
+            document.getElementById('dev-' + dev).classList.add('active');
+            const addr = devices[dev];
+            if (foundAddresses.has(addr)) {
+                foundAddresses.delete(addr);
+            } else {
+                foundAddresses.add(addr);
+            }
+            updateGrid();
+        }
+
+        function scanBus() {
+            const cells = document.querySelectorAll('.addr-cell:not(.reserved)');
+            let i = 0;
+            const interval = setInterval(() => {
+                if (i > 0) cells[i-1].style.background = '';
+                if (i >= cells.length) {
+                    clearInterval(interval);
+                    updateGrid();
+                    return;
+                }
+                cells[i].style.background = '#f39c12';
+                i++;
+            }, 10);
+        }
+
+        initGrid();
+    </script>
+</body>
+</html>

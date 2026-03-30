@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Labs Interactifs Raspberry Pi - Simulateurs Electronique</title>
+    <link rel="stylesheet" href="css/common.css">
+    <style>
+        .hero {
+            text-align: center;
+            padding: 3rem 1rem;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            border-radius: 16px;
+            margin-bottom: 2rem;
+        }
+        .hero h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(90deg, #27ae60, #3498db, #9b59b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .levels-grid {
+            display: grid;
+            gap: 2rem;
+        }
+        .level-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .level-header {
+            padding: 1rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .level-header:hover {
+            background: rgba(255,255,255,0.05);
+        }
+        .level-number {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: white;
+        }
+        .level-1 .level-number { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        .level-2 .level-number { background: linear-gradient(135deg, #f39c12, #d68910); }
+        .level-3 .level-number { background: linear-gradient(135deg, #27ae60, #1e8449); }
+        .level-4 .level-number { background: linear-gradient(135deg, #3498db, #2980b9); }
+        .level-5 .level-number { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+        .level-6 .level-number { background: linear-gradient(135deg, #e91e63, #c2185b); }
+
+        .level-info {
+            flex: 1;
+        }
+        .level-info h2 {
+            margin: 0;
+            font-size: 1.3rem;
+        }
+        .level-info p {
+            margin: 0.25rem 0 0;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        .level-badge {
+            padding: 0.25rem 0.75rem;
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        .labs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            padding: 1rem 1.5rem 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+        .lab-card {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            text-decoration: none;
+            color: inherit;
+            transition: all 0.3s;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .lab-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .lab-card h3 {
+            margin: 0;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .lab-card .lab-num {
+            background: var(--accent);
+            color: white;
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+        .lab-card p {
+            margin: 0;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            flex: 1;
+        }
+        .lab-card .lab-tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .lab-card .tag {
+            font-size: 0.7rem;
+            padding: 0.15rem 0.4rem;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            color: var(--text-muted);
+        }
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 3rem;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+        .stat {
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--accent);
+        }
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        .quick-start {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .quick-start h2 {
+            margin-top: 0;
+        }
+        .quick-start-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+        .quick-link {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            background: var(--bg-input);
+            border-radius: 8px;
+            text-decoration: none;
+            color: inherit;
+            transition: all 0.3s;
+        }
+        .quick-link:hover {
+            background: rgba(39, 174, 96, 0.2);
+            transform: translateX(4px);
+        }
+        .quick-link .icon {
+            font-size: 1.5rem;
+        }
+        .quick-link .text {
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <h1>Labs Raspberry Pi</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="../README.md">Documentation</a>
+            <a href="../GLOSSAIRE.md">Glossaire</a>
+            <a href="../FAQ.md">FAQ</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="hero">
+            <h1>Simulateurs Electronique Interactifs</h1>
+            <p>Apprenez l'electronique et le Raspberry Pi avec des simulations visuelles interactives. Des fondamentaux aux circuits avances.</p>
+        </div>
+
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-value">24</div>
+                <div class="stat-label">Labs interactifs</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">6</div>
+                <div class="stat-label">Niveaux</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">100%</div>
+                <div class="stat-label">Simulation</div>
+            </div>
+        </div>
+
+        <div class="quick-start">
+            <h2>Demarrage Rapide</h2>
+            <div class="quick-start-grid">
+                <a href="niveau1/1.1_loi_ohm.html" class="quick-link">
+                    <span class="icon">⚡</span>
+                    <span class="text">Commencer par la loi d'Ohm</span>
+                </a>
+                <a href="niveau3/3.4_pinout.html" class="quick-link">
+                    <span class="icon">📍</span>
+                    <span class="text">Explorer le GPIO Pinout</span>
+                </a>
+                <a href="niveau2/2.3_portes_logiques.html" class="quick-link">
+                    <span class="icon">🔲</span>
+                    <span class="text">Apprendre les portes logiques</span>
+                </a>
+                <a href="niveau4/4.2_ultrasonique.html" class="quick-link">
+                    <span class="icon">📡</span>
+                    <span class="text">Tester un capteur ultrason</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="levels-grid">
+            <!-- Niveau 1 -->
+            <div class="level-section level-1">
+                <div class="level-header">
+                    <div class="level-number">1</div>
+                    <div class="level-info">
+                        <h2>Fondamentaux Electriques</h2>
+                        <p>Loi d'Ohm, puissance, diviseurs de tension, circuits LED</p>
+                    </div>
+                    <span class="level-badge">4 labs</span>
+                </div>
+                <div class="labs-grid">
+                    <a href="niveau1/1.1_loi_ohm.html" class="lab-card">
+                        <h3><span class="lab-num">1.1</span> Loi d'Ohm</h3>
+                        <p>V = I x R - Simulez la relation tension, courant, resistance avec un circuit interactif</p>
+                        <div class="lab-tags"><span class="tag">V=IR</span><span class="tag">Circuit</span></div>
+                    </a>
+                    <a href="niveau1/1.2_puissance.html" class="lab-card">
+                        <h3><span class="lab-num">1.2</span> Puissance Electrique</h3>
+                        <p>P = V x I - Calculez la dissipation de puissance et visualisez l'echauffement</p>
+                        <div class="lab-tags"><span class="tag">P=VI</span><span class="tag">Watts</span></div>
+                    </a>
+                    <a href="niveau1/1.3_diviseur_tension.html" class="lab-card">
+                        <h3><span class="lab-num">1.3</span> Diviseur de Tension</h3>
+                        <p>Calculez et concevez des diviseurs de tension pour adapter les niveaux</p>
+                        <div class="lab-tags"><span class="tag">5V→3.3V</span><span class="tag">Capteurs</span></div>
+                    </a>
+                    <a href="niveau1/1.4_led_resistance.html" class="lab-card">
+                        <h3><span class="lab-num">1.4</span> Circuit LED</h3>
+                        <p>Calculez la resistance ideale pour alimenter une LED sans la griller</p>
+                        <div class="lab-tags"><span class="tag">LED</span><span class="tag">Calcul R</span></div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Niveau 2 -->
+            <div class="level-section level-2">
+                <div class="level-header">
+                    <div class="level-number">2</div>
+                    <div class="level-info">
+                        <h2>Signaux et Logique</h2>
+                        <p>Signaux numeriques, PWM, portes logiques, debouncing</p>
+                    </div>
+                    <span class="level-badge">4 labs</span>
+                </div>
+                <div class="labs-grid">
+                    <a href="niveau2/2.1_signaux_numeriques.html" class="lab-card">
+                        <h3><span class="lab-num">2.1</span> Signaux Numeriques</h3>
+                        <p>HIGH/LOW, seuils de tension, pull-up et pull-down expliques visuellement</p>
+                        <div class="lab-tags"><span class="tag">HIGH/LOW</span><span class="tag">Pull-up</span></div>
+                    </a>
+                    <a href="niveau2/2.2_pwm.html" class="lab-card">
+                        <h3><span class="lab-num">2.2</span> PWM - Modulation</h3>
+                        <p>Oscilloscope PWM interactif avec duty cycle et applications pratiques</p>
+                        <div class="lab-tags"><span class="tag">Duty Cycle</span><span class="tag">Frequence</span></div>
+                    </a>
+                    <a href="niveau2/2.3_portes_logiques.html" class="lab-card">
+                        <h3><span class="lab-num">2.3</span> Portes Logiques</h3>
+                        <p>AND, OR, NOT, NAND, NOR, XOR - Tables de verite interactives</p>
+                        <div class="lab-tags"><span class="tag">AND/OR</span><span class="tag">XOR</span></div>
+                    </a>
+                    <a href="niveau2/2.4_debouncing.html" class="lab-card">
+                        <h3><span class="lab-num">2.4</span> Debouncing</h3>
+                        <p>Visualisez le rebond des boutons et les techniques de filtrage</p>
+                        <div class="lab-tags"><span class="tag">Boutons</span><span class="tag">Filtrage</span></div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Niveau 3 -->
+            <div class="level-section level-3">
+                <div class="level-header">
+                    <div class="level-number">3</div>
+                    <div class="level-info">
+                        <h2>GPIO Raspberry Pi</h2>
+                        <p>Sorties, entrees, PWM pratique, reference pinout</p>
+                    </div>
+                    <span class="level-badge">4 labs</span>
+                </div>
+                <div class="labs-grid">
+                    <a href="niveau3/3.1_gpio_output.html" class="lab-card">
+                        <h3><span class="lab-num">3.1</span> GPIO Output</h3>
+                        <p>Controlez des LEDs virtuelles avec animations et patterns</p>
+                        <div class="lab-tags"><span class="tag">LED</span><span class="tag">Patterns</span></div>
+                    </a>
+                    <a href="niveau3/3.2_gpio_input.html" class="lab-card">
+                        <h3><span class="lab-num">3.2</span> GPIO Input</h3>
+                        <p>Simulez des boutons avec detection de fronts et evenements</p>
+                        <div class="lab-tags"><span class="tag">Boutons</span><span class="tag">Events</span></div>
+                    </a>
+                    <a href="niveau3/3.3_pwm_pratique.html" class="lab-card">
+                        <h3><span class="lab-num">3.3</span> PWM Pratique</h3>
+                        <p>LED dimming, RGB LED, servomoteur, controle moteur DC</p>
+                        <div class="lab-tags"><span class="tag">Servo</span><span class="tag">RGB</span></div>
+                    </a>
+                    <a href="niveau3/3.4_pinout.html" class="lab-card">
+                        <h3><span class="lab-num">3.4</span> GPIO Pinout</h3>
+                        <p>Reference interactive des 40 pins avec filtrage et details</p>
+                        <div class="lab-tags"><span class="tag">40 pins</span><span class="tag">Reference</span></div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Niveau 4 -->
+            <div class="level-section level-4">
+                <div class="level-header">
+                    <div class="level-number">4</div>
+                    <div class="level-info">
+                        <h2>Capteurs</h2>
+                        <p>Analogique/ADC, ultrason, temperature, mouvement PIR</p>
+                    </div>
+                    <span class="level-badge">4 labs</span>
+                </div>
+                <div class="labs-grid">
+                    <a href="niveau4/4.1_capteur_analogique.html" class="lab-card">
+                        <h3><span class="lab-num">4.1</span> Capteur Analogique</h3>
+                        <p>ADC MCP3008, conversion analogique-numerique, potentiometre</p>
+                        <div class="lab-tags"><span class="tag">MCP3008</span><span class="tag">ADC</span></div>
+                    </a>
+                    <a href="niveau4/4.2_ultrasonique.html" class="lab-card">
+                        <h3><span class="lab-num">4.2</span> Capteur Ultrason</h3>
+                        <p>HC-SR04, mesure de distance, animation des ondes sonores</p>
+                        <div class="lab-tags"><span class="tag">HC-SR04</span><span class="tag">Distance</span></div>
+                    </a>
+                    <a href="niveau4/4.3_temperature.html" class="lab-card">
+                        <h3><span class="lab-num">4.3</span> Temperature/Humidite</h3>
+                        <p>DHT22, jauges temps reel, graphique historique</p>
+                        <div class="lab-tags"><span class="tag">DHT22</span><span class="tag">Graphique</span></div>
+                    </a>
+                    <a href="niveau4/4.4_mouvement_pir.html" class="lab-card">
+                        <h3><span class="lab-num">4.4</span> Detecteur PIR</h3>
+                        <p>Detection de mouvement, zone de detection interactive</p>
+                        <div class="lab-tags"><span class="tag">PIR</span><span class="tag">Motion</span></div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Niveau 5 -->
+            <div class="level-section level-5">
+                <div class="level-header">
+                    <div class="level-number">5</div>
+                    <div class="level-info">
+                        <h2>Communication</h2>
+                        <p>I2C, SPI, UART, protocole MQTT</p>
+                    </div>
+                    <span class="level-badge">4 labs</span>
+                </div>
+                <div class="labs-grid">
+                    <a href="niveau5/5.1_i2c.html" class="lab-card">
+                        <h3><span class="lab-num">5.1</span> Bus I2C</h3>
+                        <p>Visualisation SDA/SCL, scanner d'adresses, peripheriques</p>
+                        <div class="lab-tags"><span class="tag">SDA/SCL</span><span class="tag">Adresses</span></div>
+                    </a>
+                    <a href="niveau5/5.2_spi.html" class="lab-card">
+                        <h3><span class="lab-num">5.2</span> Bus SPI</h3>
+                        <p>4 fils MOSI/MISO/CLK/CS, modes SPI, flux de donnees</p>
+                        <div class="lab-tags"><span class="tag">MOSI/MISO</span><span class="tag">4 fils</span></div>
+                    </a>
+                    <a href="niveau5/5.3_uart.html" class="lab-card">
+                        <h3><span class="lab-num">5.3</span> UART Serie</h3>
+                        <p>Terminal TX/RX, baud rate, communication serie</p>
+                        <div class="lab-tags"><span class="tag">TX/RX</span><span class="tag">Serial</span></div>
+                    </a>
+                    <a href="niveau5/5.4_mqtt.html" class="lab-card">
+                        <h3><span class="lab-num">5.4</span> Protocole MQTT</h3>
+                        <p>Publish/Subscribe, topics, broker Mosquitto</p>
+                        <div class="lab-tags"><span class="tag">Pub/Sub</span><span class="tag">IoT</span></div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Niveau 6 -->
+            <div class="level-section level-6">
+                <div class="level-header">
+                    <div class="level-number">6</div>
+                    <div class="level-info">
+                        <h2>Circuits Avances</h2>
+                        <p>Transistors, pont en H, relais, alimentation</p>
+                    </div>
+                    <span class="level-badge">4 labs</span>
+                </div>
+                <div class="labs-grid">
+                    <a href="niveau6/6.1_transistor.html" class="lab-card">
+                        <h3><span class="lab-num">6.1</span> Transistor Switch</h3>
+                        <p>NPN comme interrupteur, calcul resistance de base</p>
+                        <div class="lab-tags"><span class="tag">NPN</span><span class="tag">2N2222</span></div>
+                    </a>
+                    <a href="niveau6/6.2_pont_h.html" class="lab-card">
+                        <h3><span class="lab-num">6.2</span> Pont en H</h3>
+                        <p>Controle moteur DC bidirectionnel avec L298N</p>
+                        <div class="lab-tags"><span class="tag">L298N</span><span class="tag">Moteur DC</span></div>
+                    </a>
+                    <a href="niveau6/6.3_relais.html" class="lab-card">
+                        <h3><span class="lab-num">6.3</span> Module Relais</h3>
+                        <p>Controle 230V AC, COM/NO/NC, securite haute tension</p>
+                        <div class="lab-tags"><span class="tag">230V AC</span><span class="tag">Securite</span></div>
+                    </a>
+                    <a href="niveau6/6.4_alimentation.html" class="lab-card">
+                        <h3><span class="lab-num">6.4</span> Alimentation</h3>
+                        <p>Consommation, protections, regulateurs, sous-tension</p>
+                        <div class="lab-tags"><span class="tag">5V/3A</span><span class="tag">Protection</span></div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi - Simulateurs Electronique</p>
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.5rem;">
+            24 labs couvrant les fondamentaux electriques jusqu'aux circuits avances
+        </p>
+    </footer>
+</body>
+</html>

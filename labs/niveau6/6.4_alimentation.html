@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 6.4 - Alimentation et Protection | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .power-diagram { padding: 1.5rem; background: #0a0a1a; border-radius: 8px; }
+        .power-rail { display: flex; align-items: center; gap: 1rem; margin: 0.5rem 0; padding: 0.5rem; border-radius: 4px; }
+        .voltage-indicator { padding: 0.25rem 0.75rem; border-radius: 20px; font-weight: bold; }
+        .current-bar { height: 8px; background: #333; border-radius: 4px; flex: 1; overflow: hidden; }
+        .current-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div><span class="lab-number">Lab 6.4</span><h1>Alimentation et Protection</h1></div>
+        <nav class="nav-links">
+            <a href="6.3_relais.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="card">
+            <h2>⚡ Consommation du système</h2>
+            <div class="power-diagram">
+                <div class="power-rail" style="background: rgba(231,76,60,0.2);">
+                    <span class="voltage-indicator" style="background: #e74c3c; color: white;">5V</span>
+                    <span style="min-width: 100px;">Rail principal</span>
+                    <div class="current-bar"><div class="current-fill" id="rail-5v" style="width: 60%; background: #e74c3c;"></div></div>
+                    <span id="current-5v">1.5A</span>
+                </div>
+                <div class="power-rail" style="background: rgba(241,196,15,0.2);">
+                    <span class="voltage-indicator" style="background: #f1c40f; color: #333;">3.3V</span>
+                    <span style="min-width: 100px;">GPIO</span>
+                    <div class="current-bar"><div class="current-fill" id="rail-3v3" style="width: 30%; background: #f1c40f;"></div></div>
+                    <span id="current-3v3">35mA</span>
+                </div>
+            </div>
+
+            <div class="control-group" style="margin-top: 1rem;">
+                <label>Charge USB :</label>
+                <input type="range" id="usb-load" min="0" max="1200" value="500" oninput="updatePower()">
+            </div>
+            <div class="control-group">
+                <label>Charge GPIO :</label>
+                <input type="range" id="gpio-load" min="0" max="50" value="20" oninput="updatePower()">
+            </div>
+
+            <div class="results" style="margin-top: 1rem;">
+                <div class="result-row"><span class="result-label">Consommation totale</span><span class="result-value" id="total-power">2.1A</span></div>
+                <div class="result-row"><span class="result-label">Alimentation recommandée</span><span class="result-value" id="psu-rec">5V 3A</span></div>
+            </div>
+
+            <div class="info-box warning" id="power-warning" style="display: none; margin-top: 1rem;">
+                <p>⚠️ Consommation élevée ! Risque de sous-tension (throttling).</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🛡️ Protection des circuits</h2>
+            <table class="truth-table">
+                <thead><tr><th>Protection</th><th>Composant</th><th>Usage</th></tr></thead>
+                <tbody>
+                    <tr><td>Surtension</td><td>Diode Zener, TVS</td><td>Limiter les pics</td></tr>
+                    <tr><td>Inversion polarité</td><td>Diode série/P-MOSFET</td><td>Éviter les branchements inversés</td></tr>
+                    <tr><td>Surintensité</td><td>Fusible, PTC</td><td>Couper le circuit en surcharge</td></tr>
+                    <tr><td>ESD</td><td>TVS, résistances série</td><td>Décharges électrostatiques</td></tr>
+                    <tr><td>Back-EMF</td><td>Diode de roue libre</td><td>Charges inductives (moteurs, relais)</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card full-width">
+            <h2>📚 Régulateurs de tension</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+                <div class="info-box">
+                    <h4>Régulateur linéaire (7805)</h4>
+                    <ul>
+                        <li>Simple à utiliser</li>
+                        <li>Dissipe la différence en chaleur</li>
+                        <li>Efficacité faible (ex: 50%)</li>
+                        <li>Bon pour faibles courants</li>
+                    </ul>
+                </div>
+                <div class="info-box">
+                    <h4>Convertisseur DC-DC (Buck)</h4>
+                    <ul>
+                        <li>Efficacité élevée (>90%)</li>
+                        <li>Peu de chaleur</li>
+                        <li>Plus complexe, plus cher</li>
+                        <li>Idéal pour batteries</li>
+                    </ul>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">Alimentation du Raspberry Pi</h3>
+            <table class="truth-table">
+                <tr><td>Pi Zero</td><td>5V / 1.2A minimum</td></tr>
+                <tr><td>Pi 3</td><td>5V / 2.5A minimum</td></tr>
+                <tr><td>Pi 4</td><td>5V / 3A minimum (USB-C)</td></tr>
+                <tr><td>Pi 5</td><td>5V / 5A recommandé (USB-C PD)</td></tr>
+            </table>
+
+            <div class="info-box danger" style="margin-top: 1rem;">
+                <h4>⚠️ Signes de sous-alimentation</h4>
+                <ul>
+                    <li>Éclair jaune dans le coin de l'écran</li>
+                    <li>Throttling CPU (réduction de fréquence)</li>
+                    <li>Redémarrages aléatoires</li>
+                    <li>Problèmes USB (déconnexions)</li>
+                </ul>
+                <p style="margin-top: 0.5rem;"><strong>Solution :</strong> Utilisez l'alimentation officielle Raspberry Pi !</p>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer"><p>Labs Interactifs Raspberry Pi</p></footer>
+
+    <script>
+        function updatePower() {
+            const usbLoad = parseInt(document.getElementById('usb-load').value);
+            const gpioLoad = parseInt(document.getElementById('gpio-load').value);
+
+            const basePower = 600; // mA for Pi itself
+            const total5v = basePower + usbLoad;
+            const total3v3 = gpioLoad;
+
+            document.getElementById('current-5v').textContent = (total5v / 1000).toFixed(2) + 'A';
+            document.getElementById('current-3v3').textContent = total3v3 + 'mA';
+            document.getElementById('rail-5v').style.width = Math.min(100, total5v / 30) + '%';
+            document.getElementById('rail-3v3').style.width = Math.min(100, total3v3 / 0.5) + '%';
+
+            const totalA = (total5v / 1000);
+            document.getElementById('total-power').textContent = totalA.toFixed(2) + 'A';
+
+            let rec = '5V 2A';
+            if (totalA > 1.5) rec = '5V 2.5A';
+            if (totalA > 2) rec = '5V 3A';
+            if (totalA > 2.5) rec = '5V 4A+';
+            document.getElementById('psu-rec').textContent = rec;
+
+            document.getElementById('power-warning').style.display = totalA > 2.5 ? 'block' : 'none';
+        }
+
+        updatePower();
+    </script>
+</body>
+</html>

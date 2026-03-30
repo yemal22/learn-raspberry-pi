@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 5.2 - Communication SPI | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .spi-diagram { background: #0a0a1a; border-radius: 8px; padding: 1.5rem; }
+        .spi-line { display: flex; align-items: center; margin: 8px 0; }
+        .spi-label { min-width: 80px; font-weight: bold; }
+        .spi-wire { height: 3px; flex: 1; position: relative; }
+        .data-flow { position: absolute; width: 10px; height: 10px; border-radius: 50%; top: -4px; animation: flowRight 1s linear infinite; }
+        @keyframes flowRight { 0% { left: 0; } 100% { left: calc(100% - 10px); } }
+        @keyframes flowLeft { 0% { left: calc(100% - 10px); } 100% { left: 0; } }
+        .device-box { padding: 1rem; background: var(--bg-card); border: 2px solid var(--border); border-radius: 8px; text-align: center; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div><span class="lab-number">Lab 5.2</span><h1>Communication SPI</h1></div>
+        <nav class="nav-links">
+            <a href="5.1_i2c.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="5.3_uart.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="card">
+            <h2>🔌 Bus SPI (4 fils)</h2>
+            <div class="spi-diagram">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 1rem;">
+                    <div class="device-box"><strong>MAÎTRE</strong><br>Raspberry Pi</div>
+                    <div class="device-box"><strong>ESCLAVE</strong><br><span id="slave-name">MCP3008</span></div>
+                </div>
+
+                <div class="spi-line">
+                    <span class="spi-label" style="color: #e74c3c;">MOSI</span>
+                    <div class="spi-wire" style="background: #e74c3c;">
+                        <div class="data-flow" style="background: #ff6b6b;" id="mosi-flow"></div>
+                    </div>
+                    <span style="margin-left: 1rem; color: #888;">GPIO 10</span>
+                </div>
+                <div class="spi-line">
+                    <span class="spi-label" style="color: #27ae60;">MISO</span>
+                    <div class="spi-wire" style="background: #27ae60;">
+                        <div class="data-flow" style="background: #51cf66; animation-name: flowLeft;" id="miso-flow"></div>
+                    </div>
+                    <span style="margin-left: 1rem; color: #888;">GPIO 9</span>
+                </div>
+                <div class="spi-line">
+                    <span class="spi-label" style="color: #f39c12;">SCLK</span>
+                    <div class="spi-wire" style="background: #f39c12;"></div>
+                    <span style="margin-left: 1rem; color: #888;">GPIO 11</span>
+                </div>
+                <div class="spi-line">
+                    <span class="spi-label" style="color: #9b59b6;">CE0</span>
+                    <div class="spi-wire" style="background: #9b59b6;"></div>
+                    <span style="margin-left: 1rem; color: #888;">GPIO 8</span>
+                </div>
+            </div>
+
+            <div class="info-box" style="margin-top: 1rem;">
+                <ul>
+                    <li><strong>MOSI</strong> = Master Out, Slave In (données vers l'esclave)</li>
+                    <li><strong>MISO</strong> = Master In, Slave Out (données vers le maître)</li>
+                    <li><strong>SCLK</strong> = Serial Clock (horloge générée par le maître)</li>
+                    <li><strong>CE</strong> = Chip Enable (sélection de l'esclave)</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>⚙️ Modes SPI (CPOL/CPHA)</h2>
+            <table class="truth-table">
+                <thead><tr><th>Mode</th><th>CPOL</th><th>CPHA</th><th>Description</th></tr></thead>
+                <tbody>
+                    <tr class="active"><td>0</td><td>0</td><td>0</td><td>CLK idle LOW, données sur front montant</td></tr>
+                    <tr><td>1</td><td>0</td><td>1</td><td>CLK idle LOW, données sur front descendant</td></tr>
+                    <tr><td>2</td><td>1</td><td>0</td><td>CLK idle HIGH, données sur front descendant</td></tr>
+                    <tr><td>3</td><td>1</td><td>1</td><td>CLK idle HIGH, données sur front montant</td></tr>
+                </tbody>
+            </table>
+            <p style="margin-top: 0.5rem; color: var(--text-muted);">Le Mode 0 est le plus courant. Consultez la datasheet de votre composant.</p>
+        </div>
+
+        <div class="card full-width">
+            <h2>📚 Code Python</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 1rem;">
+                <div>
+                    <h3>Lecteur RFID RC522</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> mfrc522 <span class="keyword">import</span> SimpleMFRC522
+
+reader = SimpleMFRC522()
+
+<span class="keyword">try</span>:
+    <span class="function">print</span>(<span class="string">"Approchez une carte..."</span>)
+    id, text = reader.read()
+    <span class="function">print</span>(<span class="string">f"ID: {id}"</span>)
+    <span class="function">print</span>(<span class="string">f"Texte: {text}"</span>)
+<span class="keyword">finally</span>:
+    GPIO.cleanup()
+                    </div>
+                </div>
+                <div>
+                    <h3>ADC MCP3008</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> MCP3008
+
+<span class="comment"># Canal 0 du MCP3008</span>
+adc = MCP3008(channel=<span class="number">0</span>)
+
+<span class="keyword">while True</span>:
+    value = adc.value  <span class="comment"># 0.0 à 1.0</span>
+    voltage = value * <span class="number">3.3</span>
+    <span class="function">print</span>(<span class="string">f"{voltage:.2f}V"</span>)
+    sleep(<span class="number">0.5</span>)
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">SPI vs I2C</h3>
+            <table class="truth-table">
+                <thead><tr><th>Caractéristique</th><th>SPI</th><th>I2C</th></tr></thead>
+                <tbody>
+                    <tr><td>Fils</td><td>4+ (MOSI, MISO, CLK, CS)</td><td>2 (SDA, SCL)</td></tr>
+                    <tr><td>Vitesse</td><td>Jusqu'à 10+ MHz</td><td>100-400 kHz standard</td></tr>
+                    <tr><td>Mode</td><td>Full-duplex</td><td>Half-duplex</td></tr>
+                    <tr><td>Adressage</td><td>1 CS par esclave</td><td>Adresse 7-bits</td></tr>
+                    <tr><td>Usage</td><td>Écrans, ADC, cartes SD</td><td>Capteurs, EEPROM</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer class="footer"><p>Labs Interactifs Raspberry Pi</p></footer>
+</body>
+</html>

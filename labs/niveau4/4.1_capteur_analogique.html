@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 4.1 - Capteur Analogique & ADC | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .adc-visual {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+            padding: 2rem;
+            background: #0a0a1a;
+            border-radius: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .potentiometer {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: conic-gradient(from 225deg, #333 0deg, #666 270deg, #333 270deg);
+            position: relative;
+            cursor: pointer;
+        }
+        .pot-knob {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(145deg, #555, #333);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .pot-indicator {
+            position: absolute;
+            width: 4px;
+            height: 30px;
+            background: #e74c3c;
+            left: 50%;
+            top: 10%;
+            transform-origin: bottom center;
+            border-radius: 2px;
+        }
+        .binary-display {
+            font-family: monospace;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+        }
+        .bit {
+            display: inline-block;
+            padding: 4px 6px;
+            margin: 1px;
+            border-radius: 3px;
+        }
+        .bit.one { background: #27ae60; color: white; }
+        .bit.zero { background: #333; color: #666; }
+        .voltage-bar {
+            width: 100%;
+            height: 30px;
+            background: linear-gradient(to right, #2c3e50, #27ae60, #f1c40f, #e74c3c);
+            border-radius: 15px;
+            position: relative;
+        }
+        .voltage-marker {
+            position: absolute;
+            top: -5px;
+            width: 4px;
+            height: 40px;
+            background: white;
+            border-radius: 2px;
+            transition: left 0.1s;
+        }
+        .channel-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.75rem;
+            background: var(--bg-input);
+            border-radius: 8px;
+            margin: 0.5rem 0;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 4.1</span>
+            <h1>Capteur Analogique & ADC</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="../niveau3/3.4_pinout.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="4.2_ultrasonique.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Simulation ADC -->
+        <div class="card">
+            <h2>🎛️ Potentiomètre → ADC</h2>
+
+            <div class="adc-visual">
+                <div style="text-align: center;">
+                    <div class="potentiometer" id="potentiometer">
+                        <div class="pot-knob"></div>
+                        <div class="pot-indicator" id="pot-indicator"></div>
+                    </div>
+                    <p style="margin-top: 0.5rem; color: var(--text-muted);">Cliquez et glissez</p>
+                </div>
+
+                <div style="text-align: center;">
+                    <div style="font-size: 3rem; font-weight: bold; color: var(--accent);" id="voltage-display">1.65V</div>
+                    <div style="color: var(--text-muted);">Tension analogique</div>
+                </div>
+
+                <div style="text-align: center;">
+                    <svg width="60" height="40" viewBox="0 0 60 40">
+                        <polygon points="0,20 20,10 20,30" fill="#888"/>
+                        <rect x="20" y="10" width="20" height="20" fill="#27ae60"/>
+                        <polygon points="40,10 60,20 40,30" fill="#888"/>
+                        <text x="30" y="24" text-anchor="middle" fill="white" font-size="10">ADC</text>
+                    </svg>
+                    <div style="color: var(--text-muted); font-size: 0.8rem;">MCP3008</div>
+                </div>
+
+                <div style="text-align: center;">
+                    <div style="font-size: 3rem; font-weight: bold; color: #3498db;" id="digital-display">512</div>
+                    <div style="color: var(--text-muted);">Valeur numérique (0-1023)</div>
+                </div>
+            </div>
+
+            <!-- Représentation binaire -->
+            <div style="text-align: center; margin-top: 1rem;">
+                <label style="color: var(--text-muted);">Représentation binaire (10 bits) :</label>
+                <div class="binary-display" id="binary-display">
+                    <span class="bit one">1</span><span class="bit zero">0</span><span class="bit zero">0</span><span class="bit zero">0</span><span class="bit zero">0</span><span class="bit zero">0</span><span class="bit zero">0</span><span class="bit zero">0</span><span class="bit zero">0</span><span class="bit zero">0</span>
+                </div>
+            </div>
+
+            <!-- Barre de voltage -->
+            <div style="margin-top: 1.5rem;">
+                <div class="voltage-bar">
+                    <div class="voltage-marker" id="voltage-marker"></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted);">
+                    <span>0V</span>
+                    <span>3.3V</span>
+                </div>
+            </div>
+
+            <div class="formula">
+                Valeur ADC = (Vin / Vref) × 2^n = (Vin / 3.3) × 1024
+            </div>
+        </div>
+
+        <!-- Multi-channel -->
+        <div class="card">
+            <h2>📊 Canaux ADC (MCP3008)</h2>
+
+            <div id="channels">
+                <div class="channel-row">
+                    <span style="min-width: 50px; font-weight: bold; color: var(--accent);">CH0</span>
+                    <input type="range" min="0" max="1023" value="512" style="flex: 1;" oninput="updateChannel(0, this.value)">
+                    <span style="min-width: 80px; text-align: right;" id="ch0-val">512</span>
+                    <span style="min-width: 60px; text-align: right; color: var(--text-muted);" id="ch0-volt">1.65V</span>
+                </div>
+                <div class="channel-row">
+                    <span style="min-width: 50px; font-weight: bold; color: var(--accent);">CH1</span>
+                    <input type="range" min="0" max="1023" value="256" style="flex: 1;" oninput="updateChannel(1, this.value)">
+                    <span style="min-width: 80px; text-align: right;" id="ch1-val">256</span>
+                    <span style="min-width: 60px; text-align: right; color: var(--text-muted);" id="ch1-volt">0.82V</span>
+                </div>
+                <div class="channel-row">
+                    <span style="min-width: 50px; font-weight: bold; color: var(--accent);">CH2</span>
+                    <input type="range" min="0" max="1023" value="768" style="flex: 1;" oninput="updateChannel(2, this.value)">
+                    <span style="min-width: 80px; text-align: right;" id="ch2-val">768</span>
+                    <span style="min-width: 60px; text-align: right; color: var(--text-muted);" id="ch2-volt">2.47V</span>
+                </div>
+                <div class="channel-row">
+                    <span style="min-width: 50px; font-weight: bold; color: var(--accent);">CH3</span>
+                    <input type="range" min="0" max="1023" value="100" style="flex: 1;" oninput="updateChannel(3, this.value)">
+                    <span style="min-width: 80px; text-align: right;" id="ch3-val">100</span>
+                    <span style="min-width: 60px; text-align: right; color: var(--text-muted);" id="ch3-volt">0.32V</span>
+                </div>
+            </div>
+
+            <div class="info-box" style="margin-top: 1rem;">
+                <h4>MCP3008</h4>
+                <ul>
+                    <li><strong>8 canaux</strong> analogiques (CH0-CH7)</li>
+                    <li><strong>10 bits</strong> de résolution (0-1023)</li>
+                    <li>Interface <strong>SPI</strong></li>
+                    <li>Vref : 3.3V typiquement</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Code et explications -->
+        <div class="card full-width">
+            <h2>📚 Utiliser un ADC avec le Raspberry Pi</h2>
+
+            <div class="info-box warning">
+                <h4>⚠️ Le Pi n'a pas d'ADC intégré</h4>
+                <p>Contrairement à Arduino, le Raspberry Pi ne possède pas de convertisseur analogique-numérique. Pour lire des capteurs analogiques (potentiomètres, photorésistances, capteurs de température analogiques), vous devez utiliser un ADC externe comme le <strong>MCP3008</strong>.</p>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1.5rem; margin-top: 1rem;">
+                <div>
+                    <h3>Câblage MCP3008</h3>
+                    <div style="background: #0a0a1a; padding: 1rem; border-radius: 8px; font-family: monospace; font-size: 0.85rem;">
+                        <pre style="margin: 0; color: #aaa;">
+MCP3008     Raspberry Pi
+────────────────────────
+VDD    ──── 3.3V
+VREF   ──── 3.3V
+AGND   ──── GND
+CLK    ──── GPIO 11 (SCLK)
+DOUT   ──── GPIO 9 (MISO)
+DIN    ──── GPIO 10 (MOSI)
+CS     ──── GPIO 8 (CE0)
+DGND   ──── GND
+
+CH0-CH7: Entrées analogiques</pre>
+                    </div>
+                </div>
+
+                <div>
+                    <h3>Code Python (gpiozero)</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> MCP3008
+<span class="keyword">from</span> time <span class="keyword">import</span> sleep
+
+<span class="comment"># Créer un objet pour le canal 0</span>
+pot = MCP3008(channel=<span class="number">0</span>)
+
+<span class="keyword">while True</span>:
+    <span class="comment"># Valeur entre 0.0 et 1.0</span>
+    value = pot.value
+
+    <span class="comment"># Convertir en tension</span>
+    voltage = value * <span class="number">3.3</span>
+
+    <span class="comment"># Convertir en 0-1023</span>
+    raw = <span class="function">int</span>(value * <span class="number">1023</span>)
+
+    <span class="function">print</span>(<span class="string">f"Valeur: {raw}, Tension: {voltage:.2f}V"</span>)
+    sleep(<span class="number">0.1</span>)
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">Capteurs analogiques courants</h3>
+            <table class="truth-table">
+                <thead>
+                    <tr>
+                        <th>Capteur</th>
+                        <th>Type</th>
+                        <th>Plage</th>
+                        <th>Utilisation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Potentiomètre</td>
+                        <td>Résistance variable</td>
+                        <td>0-Vref</td>
+                        <td>Contrôle manuel, réglages</td>
+                    </tr>
+                    <tr>
+                        <td>LDR / Photorésistance</td>
+                        <td>Diviseur de tension</td>
+                        <td>Variable</td>
+                        <td>Mesure de luminosité</td>
+                    </tr>
+                    <tr>
+                        <td>LM35 / TMP36</td>
+                        <td>Capteur température</td>
+                        <td>10mV/°C</td>
+                        <td>Mesure de température</td>
+                    </tr>
+                    <tr>
+                        <td>Capteur de sol</td>
+                        <td>Résistance variable</td>
+                        <td>Variable</td>
+                        <td>Humidité du sol</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3 style="margin-top: 1.5rem;">Formules de conversion</h3>
+            <div class="formula">
+                Tension = (Valeur_ADC / 1023) × Vref
+                <br><br>
+                Pour TMP36: Température (°C) = (Voltage - 0.5) × 100
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        const potentiometer = document.getElementById('potentiometer');
+        const potIndicator = document.getElementById('pot-indicator');
+        const voltageDisplay = document.getElementById('voltage-display');
+        const digitalDisplay = document.getElementById('digital-display');
+        const binaryDisplay = document.getElementById('binary-display');
+        const voltageMarker = document.getElementById('voltage-marker');
+
+        let isDragging = false;
+        let angle = 135; // -135 to +135 degrees (270 degree range)
+
+        function updateFromAngle(a) {
+            // Clamp angle
+            angle = Math.max(-135, Math.min(135, a));
+
+            // Update indicator rotation
+            potIndicator.style.transform = `rotate(${angle}deg)`;
+
+            // Calculate value (0-1023)
+            const normalizedAngle = (angle + 135) / 270; // 0 to 1
+            const adcValue = Math.round(normalizedAngle * 1023);
+
+            // Calculate voltage
+            const voltage = normalizedAngle * 3.3;
+
+            // Update displays
+            digitalDisplay.textContent = adcValue;
+            voltageDisplay.textContent = voltage.toFixed(2) + 'V';
+
+            // Binary representation
+            const binary = adcValue.toString(2).padStart(10, '0');
+            binaryDisplay.innerHTML = binary.split('').map(b =>
+                `<span class="bit ${b === '1' ? 'one' : 'zero'}">${b}</span>`
+            ).join('');
+
+            // Voltage marker
+            voltageMarker.style.left = `calc(${normalizedAngle * 100}% - 2px)`;
+        }
+
+        potentiometer.addEventListener('mousedown', (e) => {
+            isDragging = true;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+
+            const rect = potentiometer.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+
+            const dx = e.clientX - centerX;
+            const dy = e.clientY - centerY;
+
+            let newAngle = Math.atan2(dx, -dy) * (180 / Math.PI);
+            updateFromAngle(newAngle);
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        function updateChannel(ch, value) {
+            const voltage = (value / 1023) * 3.3;
+            document.getElementById(`ch${ch}-val`).textContent = value;
+            document.getElementById(`ch${ch}-volt`).textContent = voltage.toFixed(2) + 'V';
+        }
+
+        // Initialize
+        updateFromAngle(0);
+        updateChannel(0, 512);
+        updateChannel(1, 256);
+        updateChannel(2, 768);
+        updateChannel(3, 100);
+    </script>
+</body>
+</html>

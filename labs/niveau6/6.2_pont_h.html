@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 6.2 - Pont en H (L298N) | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .motor-sim { display: flex; align-items: center; justify-content: center; gap: 3rem; padding: 2rem; background: #0a0a1a; border-radius: 8px; flex-wrap: wrap; }
+        .motor-wheel { width: 100px; height: 100px; border: 8px solid #666; border-radius: 50%; position: relative; }
+        .motor-spoke { position: absolute; width: 4px; height: 40px; background: #888; left: 50%; top: 50%; transform-origin: center top; margin-left: -2px; }
+        .h-bridge { display: grid; grid-template-columns: repeat(2, 60px); gap: 20px; padding: 20px; background: #1a1a2e; border-radius: 8px; }
+        .switch { width: 60px; height: 30px; background: #333; border-radius: 15px; cursor: pointer; position: relative; transition: background 0.3s; }
+        .switch.on { background: #27ae60; }
+        .switch::after { content: ''; position: absolute; width: 24px; height: 24px; background: white; border-radius: 50%; top: 3px; left: 3px; transition: left 0.3s; }
+        .switch.on::after { left: 33px; }
+        .direction-indicator { font-size: 3rem; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div><span class="lab-number">Lab 6.2</span><h1>Pont en H - Moteur DC</h1></div>
+        <nav class="nav-links">
+            <a href="6.1_transistor.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="6.3_relais.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="card">
+            <h2>⚙️ Contrôle Moteur DC</h2>
+            <div class="motor-sim">
+                <div style="text-align: center;">
+                    <div class="direction-indicator" id="direction">⏹️</div>
+                    <div style="color: var(--text-muted);" id="direction-text">Arrêt</div>
+                </div>
+
+                <div class="motor-wheel" id="motor-wheel">
+                    <div class="motor-spoke" style="transform: rotate(0deg) translateY(-50%);"></div>
+                    <div class="motor-spoke" style="transform: rotate(60deg) translateY(-50%);"></div>
+                    <div class="motor-spoke" style="transform: rotate(120deg) translateY(-50%);"></div>
+                    <div class="motor-spoke" style="transform: rotate(180deg) translateY(-50%);"></div>
+                    <div class="motor-spoke" style="transform: rotate(240deg) translateY(-50%);"></div>
+                    <div class="motor-spoke" style="transform: rotate(300deg) translateY(-50%);"></div>
+                </div>
+
+                <div style="text-align: center;">
+                    <div style="font-size: 2rem; font-weight: bold; color: var(--accent);" id="speed-display">0%</div>
+                    <div style="color: var(--text-muted);">Vitesse</div>
+                </div>
+            </div>
+
+            <div class="control-group" style="margin-top: 1rem;">
+                <label>Vitesse (PWM) :</label>
+                <input type="range" id="speed" min="0" max="100" value="0" oninput="updateMotor()">
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+                <button class="btn" onclick="setDirection('forward')">⬆️ Avant</button>
+                <button class="btn btn-danger" onclick="setDirection('stop')">⏹️ Stop</button>
+                <button class="btn btn-secondary" onclick="setDirection('backward')">⬇️ Arrière</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🔌 Pont en H - Principe</h2>
+            <div class="h-bridge" style="margin: 0 auto; width: fit-content;">
+                <div><div class="switch" id="s1" onclick="toggleSwitch('s1')"></div><small>S1</small></div>
+                <div><div class="switch" id="s2" onclick="toggleSwitch('s2')"></div><small>S2</small></div>
+                <div><div class="switch" id="s3" onclick="toggleSwitch('s3')"></div><small>S3</small></div>
+                <div><div class="switch" id="s4" onclick="toggleSwitch('s4')"></div><small>S4</small></div>
+            </div>
+
+            <table class="truth-table" style="margin-top: 1rem;">
+                <thead><tr><th>IN1</th><th>IN2</th><th>Moteur</th></tr></thead>
+                <tbody>
+                    <tr><td>LOW</td><td>LOW</td><td>Arrêt (roue libre)</td></tr>
+                    <tr><td>HIGH</td><td>LOW</td><td>Avant</td></tr>
+                    <tr><td>LOW</td><td>HIGH</td><td>Arrière</td></tr>
+                    <tr><td>HIGH</td><td>HIGH</td><td>Freinage</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card full-width">
+            <h2>📚 Code Python</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 1rem;">
+                <div>
+                    <h3>Câblage L298N</h3>
+                    <pre style="background: #0a0a1a; padding: 1rem; border-radius: 8px; color: #aaa; font-size: 0.85rem;">
+L298N       Raspberry Pi
+───────────────────────────
+IN1    ──── GPIO 17
+IN2    ──── GPIO 27
+ENA    ──── GPIO 18 (PWM)
+GND    ──── GND
++5V    ──── (sortie 5V du L298N)
+
+Motor: OUT1/OUT2
+Power: 7-12V externe</pre>
+                </div>
+                <div>
+                    <h3>Code gpiozero</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> Motor
+
+motor = Motor(
+    forward=<span class="number">17</span>,
+    backward=<span class="number">27</span>,
+    pwm=<span class="keyword">True</span>
+)
+
+motor.forward(<span class="number">0.5</span>)   <span class="comment"># Avant 50%</span>
+motor.backward(<span class="number">0.75</span>) <span class="comment"># Arrière 75%</span>
+motor.stop()          <span class="comment"># Arrêt</span>
+motor.reverse()       <span class="comment"># Inverser</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer"><p>Labs Interactifs Raspberry Pi</p></footer>
+
+    <script>
+        const motorWheel = document.getElementById('motor-wheel');
+        let rotation = 0;
+        let motorDirection = 0; // -1, 0, 1
+        let motorSpeed = 0;
+        let animId;
+
+        function updateMotor() {
+            motorSpeed = parseInt(document.getElementById('speed').value);
+            document.getElementById('speed-display').textContent = motorSpeed + '%';
+        }
+
+        function setDirection(dir) {
+            if (dir === 'forward') {
+                motorDirection = 1;
+                document.getElementById('direction').textContent = '⬆️';
+                document.getElementById('direction-text').textContent = 'Avant';
+                document.getElementById('s1').classList.add('on');
+                document.getElementById('s4').classList.add('on');
+                document.getElementById('s2').classList.remove('on');
+                document.getElementById('s3').classList.remove('on');
+            } else if (dir === 'backward') {
+                motorDirection = -1;
+                document.getElementById('direction').textContent = '⬇️';
+                document.getElementById('direction-text').textContent = 'Arrière';
+                document.getElementById('s2').classList.add('on');
+                document.getElementById('s3').classList.add('on');
+                document.getElementById('s1').classList.remove('on');
+                document.getElementById('s4').classList.remove('on');
+            } else {
+                motorDirection = 0;
+                document.getElementById('direction').textContent = '⏹️';
+                document.getElementById('direction-text').textContent = 'Arrêt';
+                document.querySelectorAll('.switch').forEach(s => s.classList.remove('on'));
+            }
+        }
+
+        function toggleSwitch(id) {
+            document.getElementById(id).classList.toggle('on');
+        }
+
+        function animate() {
+            rotation += motorDirection * motorSpeed * 0.1;
+            motorWheel.style.transform = `rotate(${rotation}deg)`;
+            animId = requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+</body>
+</html>

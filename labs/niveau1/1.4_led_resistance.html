@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 1.4 - LED et Résistance | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .led-simulation {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            margin: 1rem auto;
+            transition: all 0.3s;
+            border: 3px solid #333;
+        }
+        .led-colors {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .led-color-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .led-color-btn:hover, .led-color-btn.selected {
+            border-color: white;
+            transform: scale(1.1);
+        }
+        .resistor-recommendation {
+            background: var(--bg-input);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+            text-align: center;
+        }
+        .resistor-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--accent);
+        }
+        .resistor-bands {
+            display: flex;
+            justify-content: center;
+            gap: 4px;
+            margin: 1rem 0;
+        }
+        .band {
+            width: 20px;
+            height: 40px;
+            border-radius: 3px;
+        }
+        .brightness-bar {
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+        .brightness-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 1.4</span>
+            <h1>LED et Résistance</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="1.3_diviseur_tension.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="../niveau2/2.1_signaux_numeriques.html">Niveau 2 →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Circuit LED -->
+        <div class="card">
+            <h2>💡 Circuit LED</h2>
+            <div class="circuit-container">
+                <svg viewBox="0 0 400 280" id="circuit-svg">
+                    <!-- GPIO Pin -->
+                    <g transform="translate(50, 100)">
+                        <rect x="-30" y="-20" width="60" height="40" rx="5" fill="#27ae60" stroke="#1e8449" stroke-width="2"/>
+                        <text x="0" y="5" text-anchor="middle" fill="white" font-size="12" font-weight="bold">GPIO</text>
+                        <text x="0" y="-30" fill="#27ae60" font-size="10">Raspberry Pi</text>
+                    </g>
+
+                    <!-- Fil +  -->
+                    <line x1="80" y1="100" x2="120" y2="100" stroke="#e74c3c" stroke-width="3"/>
+
+                    <!-- Résistance -->
+                    <g transform="translate(150, 100)">
+                        <rect x="-30" y="-10" width="60" height="20" rx="3" fill="#d4a373" stroke="#8b6914" stroke-width="2"/>
+                        <rect x="-22" y="-10" width="6" height="20" id="r-band1" fill="#8B4513"/>
+                        <rect x="-12" y="-10" width="6" height="20" id="r-band2" fill="#FF0000"/>
+                        <rect x="-2" y="-10" width="6" height="20" id="r-band3" fill="#8B4513"/>
+                        <rect x="14" y="-10" width="6" height="20" fill="#FFD700"/>
+                        <text x="0" y="30" text-anchor="middle" fill="#aaa" font-size="10" id="resistor-label">220Ω</text>
+                    </g>
+
+                    <!-- Fil vers LED -->
+                    <line x1="180" y1="100" x2="230" y2="100" stroke="#888" stroke-width="2"/>
+
+                    <!-- LED -->
+                    <g transform="translate(260, 100)">
+                        <polygon points="-20,-15 -20,15 10,0" fill="#333" stroke="#666" stroke-width="2" id="led-body"/>
+                        <line x1="10" y1="-15" x2="10" y2="15" stroke="#666" stroke-width="3"/>
+                        <line x1="-30" y1="0" x2="-20" y2="0" stroke="#888" stroke-width="2"/>
+                        <line x1="10" y1="0" x2="30" y2="0" stroke="#888" stroke-width="2"/>
+                        <!-- Glow effect -->
+                        <circle cx="0" cy="0" r="25" fill="none" id="led-glow" opacity="0"/>
+                        <!-- Light rays -->
+                        <g id="led-rays" opacity="0">
+                            <line x1="15" y1="-20" x2="25" y2="-30" stroke-width="2"/>
+                            <line x1="20" y1="-10" x2="35" y2="-15" stroke-width="2"/>
+                            <line x1="20" y1="10" x2="35" y2="15" stroke-width="2"/>
+                            <line x1="15" y1="20" x2="25" y2="30" stroke-width="2"/>
+                        </g>
+                        <text x="0" y="40" text-anchor="middle" fill="#aaa" font-size="10" id="led-label">LED Rouge</text>
+                    </g>
+
+                    <!-- Fil vers GND -->
+                    <line x1="290" y1="100" x2="350" y2="100" stroke="#888" stroke-width="2"/>
+                    <line x1="350" y1="100" x2="350" y2="200" stroke="#888" stroke-width="2"/>
+
+                    <!-- GND -->
+                    <g transform="translate(350, 210)">
+                        <line x1="-15" y1="0" x2="15" y2="0" stroke="#2c3e50" stroke-width="3"/>
+                        <line x1="-10" y1="6" x2="10" y2="6" stroke="#2c3e50" stroke-width="3"/>
+                        <line x1="-5" y1="12" x2="5" y2="12" stroke="#2c3e50" stroke-width="3"/>
+                        <text x="0" y="28" text-anchor="middle" fill="#2c3e50" font-size="10">GND</text>
+                    </g>
+
+                    <!-- Annotations de tension -->
+                    <g id="voltage-annotations">
+                        <text x="100" y="75" fill="#e74c3c" font-size="10" id="vcc-text">3.3V</text>
+                        <text x="200" y="75" fill="#f39c12" font-size="10" id="vr-text">Vr=1.3V</text>
+                        <text x="260" y="75" fill="#3498db" font-size="10" id="vled-text">Vled=2.0V</text>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- LED simulée -->
+            <div class="led-simulation" id="led-display"></div>
+
+            <div class="formula">
+                R = (Vcc - Vled) / I
+            </div>
+        </div>
+
+        <!-- Contrôles -->
+        <div class="card">
+            <h2>⚙️ Paramètres</h2>
+            <div class="controls">
+                <!-- Couleur LED -->
+                <div class="control-group">
+                    <label>Couleur de la LED :</label>
+                    <div class="led-colors">
+                        <button class="led-color-btn selected" data-color="red" data-vf="2.0" style="background: #ff4444;" title="Rouge (Vf=2.0V)"></button>
+                        <button class="led-color-btn" data-color="orange" data-vf="2.1" style="background: #ff8c00;" title="Orange (Vf=2.1V)"></button>
+                        <button class="led-color-btn" data-color="yellow" data-vf="2.1" style="background: #ffcc00;" title="Jaune (Vf=2.1V)"></button>
+                        <button class="led-color-btn" data-color="green" data-vf="2.2" style="background: #44ff44;" title="Vert (Vf=2.2V)"></button>
+                        <button class="led-color-btn" data-color="blue" data-vf="3.2" style="background: #4444ff;" title="Bleu (Vf=3.2V)"></button>
+                        <button class="led-color-btn" data-color="white" data-vf="3.2" style="background: #ffffff;" title="Blanc (Vf=3.2V)"></button>
+                    </div>
+                </div>
+
+                <!-- Tension d'alimentation -->
+                <div class="control-group">
+                    <label>Tension d'alimentation :</label>
+                    <select id="voltage-source">
+                        <option value="3.3">GPIO Raspberry Pi (3.3V)</option>
+                        <option value="5">USB / Arduino (5V)</option>
+                        <option value="9">Pile 9V</option>
+                        <option value="12">Alimentation 12V</option>
+                    </select>
+                </div>
+
+                <!-- Courant souhaité -->
+                <div class="control-group">
+                    <label>Courant souhaité :</label>
+                    <div class="value-display"><span id="current-val">10</span> mA</div>
+                    <input type="range" id="current" min="1" max="30" step="1" value="10">
+                    <small style="color: var(--text-muted);">Typique: 10-20mA. Max GPIO Pi: 16mA</small>
+                </div>
+
+                <!-- Résistance manuelle -->
+                <div class="control-group">
+                    <label>Ou choisir une résistance :</label>
+                    <select id="manual-resistor">
+                        <option value="auto">Automatique (calculée)</option>
+                        <option value="47">47 Ω</option>
+                        <option value="68">68 Ω</option>
+                        <option value="100">100 Ω</option>
+                        <option value="150">150 Ω</option>
+                        <option value="220">220 Ω</option>
+                        <option value="330">330 Ω</option>
+                        <option value="470">470 Ω</option>
+                        <option value="680">680 Ω</option>
+                        <option value="1000">1 kΩ</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Recommandation résistance -->
+            <div class="resistor-recommendation">
+                <div>Résistance recommandée :</div>
+                <div class="resistor-value" id="recommended-r">220 Ω</div>
+                <div class="resistor-bands" id="resistor-bands">
+                    <div class="band" id="band1"></div>
+                    <div class="band" id="band2"></div>
+                    <div class="band" id="band3"></div>
+                    <div class="band" style="background: #FFD700;"></div>
+                </div>
+                <small id="standard-note" style="color: var(--text-muted);">Valeur standard la plus proche</small>
+            </div>
+
+            <!-- Résultats -->
+            <div class="results">
+                <div class="result-row">
+                    <span class="result-label">Tension LED (Vf)</span>
+                    <span class="result-value" id="res-vled">2.0 V</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Tension résistance</span>
+                    <span class="result-value" id="res-vr">1.3 V</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Courant réel</span>
+                    <span class="result-value" id="res-current">10.0 mA</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Puissance résistance</span>
+                    <span class="result-value" id="res-power-r">13.0 mW</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Puissance LED</span>
+                    <span class="result-value" id="res-power-led">20.0 mW</span>
+                </div>
+            </div>
+
+            <!-- Luminosité -->
+            <div style="margin-top: 1rem;">
+                <label>Luminosité estimée :</label>
+                <div class="brightness-bar">
+                    <div class="brightness-fill" id="brightness-bar"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Guide et code -->
+        <div class="card full-width">
+            <h2>📚 Guide Complet LED</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <h3>Caractéristiques des LEDs</h3>
+                    <table class="truth-table">
+                        <thead>
+                            <tr>
+                                <th>Couleur</th>
+                                <th>Vf (typ.)</th>
+                                <th>Courant</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td style="color: #ff4444;">🔴 Rouge</td><td>1.8-2.2V</td><td>10-20mA</td></tr>
+                            <tr><td style="color: #ff8c00;">🟠 Orange</td><td>2.0-2.2V</td><td>10-20mA</td></tr>
+                            <tr><td style="color: #ffcc00;">🟡 Jaune</td><td>2.0-2.2V</td><td>10-20mA</td></tr>
+                            <tr><td style="color: #44ff44;">🟢 Vert</td><td>2.0-3.0V</td><td>10-20mA</td></tr>
+                            <tr><td style="color: #4444ff;">🔵 Bleu</td><td>3.0-3.5V</td><td>10-20mA</td></tr>
+                            <tr><td>⚪ Blanc</td><td>3.0-3.5V</td><td>10-20mA</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div>
+                    <h3>Règles importantes</h3>
+                    <div class="info-box">
+                        <h4>✅ À faire</h4>
+                        <ul>
+                            <li>Toujours utiliser une résistance</li>
+                            <li>Vérifier le sens (anode +, cathode -)</li>
+                            <li>Limiter le courant à 16mA par GPIO</li>
+                        </ul>
+                    </div>
+
+                    <div class="info-box danger" style="margin-top: 1rem;">
+                        <h4>❌ À éviter</h4>
+                        <ul>
+                            <li>Brancher directement sans résistance</li>
+                            <li>Dépasser 3.3V sur le GPIO</li>
+                            <li>Utiliser plus de 50mA total sur tous les GPIO</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">🐍 Code Python - Contrôle LED</h3>
+            <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> LED
+<span class="keyword">from</span> time <span class="keyword">import</span> sleep
+
+<span class="comment"># Configuration</span>
+led = LED(<span class="number">17</span>)  <span class="comment"># GPIO 17</span>
+
+<span class="comment"># Allumer / Éteindre</span>
+led.on()
+sleep(<span class="number">1</span>)
+led.off()
+
+<span class="comment"># Clignotement</span>
+led.blink(on_time=<span class="number">0.5</span>, off_time=<span class="number">0.5</span>)
+
+<span class="comment"># PWM pour contrôler la luminosité</span>
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> PWMLED
+
+pwm_led = PWMLED(<span class="number">17</span>)
+pwm_led.value = <span class="number">0.5</span>  <span class="comment"># 50% luminosité</span>
+
+<span class="comment"># Fondu</span>
+<span class="keyword">for</span> i <span class="keyword">in</span> <span class="function">range</span>(<span class="number">0</span>, <span class="number">101</span>, <span class="number">5</span>):
+    pwm_led.value = i / <span class="number">100</span>
+    sleep(<span class="number">0.05</span>)
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">🔧 Identification LED</h3>
+            <div style="display: flex; gap: 2rem; flex-wrap: wrap; align-items: center; margin-top: 1rem;">
+                <svg viewBox="0 0 200 150" width="200">
+                    <!-- LED 5mm dessin -->
+                    <ellipse cx="100" cy="40" rx="25" ry="30" fill="#ff444488" stroke="#ff4444" stroke-width="2"/>
+                    <rect x="75" y="60" width="50" height="20" fill="#ff444488" stroke="#ff4444" stroke-width="2"/>
+                    <line x1="85" y1="80" x2="85" y2="130" stroke="#888" stroke-width="3"/>
+                    <line x1="115" y1="80" x2="115" y2="120" stroke="#888" stroke-width="3"/>
+                    <text x="85" y="145" text-anchor="middle" fill="#e74c3c" font-size="12">+ Anode</text>
+                    <text x="115" y="135" text-anchor="middle" fill="#2c3e50" font-size="12">- Cathode</text>
+                    <text x="60" y="55" fill="#aaa" font-size="10">Patte longue</text>
+                    <text x="130" y="55" fill="#aaa" font-size="10">Patte courte</text>
+                    <path d="M 120 45 L 125 35 L 125 40" fill="none" stroke="#aaa" stroke-width="1"/>
+                    <text x="130" y="30" fill="#aaa" font-size="9">Méplat</text>
+                </svg>
+                <div>
+                    <p><strong>Comment identifier les pattes :</strong></p>
+                    <ul>
+                        <li><strong>Anode (+)</strong> : patte la plus longue</li>
+                        <li><strong>Cathode (-)</strong> : patte courte, côté avec méplat sur le boîtier</li>
+                    </ul>
+                    <p style="margin-top: 0.5rem; color: var(--text-muted);">Le courant circule de l'anode vers la cathode.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        // Éléments
+        const colorButtons = document.querySelectorAll('.led-color-btn');
+        const voltageSource = document.getElementById('voltage-source');
+        const currentSlider = document.getElementById('current');
+        const manualResistor = document.getElementById('manual-resistor');
+        const currentVal = document.getElementById('current-val');
+
+        const ledDisplay = document.getElementById('led-display');
+        const ledBody = document.getElementById('led-body');
+        const ledGlow = document.getElementById('led-glow');
+        const ledRays = document.getElementById('led-rays');
+        const ledLabel = document.getElementById('led-label');
+
+        const recommendedR = document.getElementById('recommended-r');
+        const resistorLabel = document.getElementById('resistor-label');
+        const standardNote = document.getElementById('standard-note');
+        const band1 = document.getElementById('band1');
+        const band2 = document.getElementById('band2');
+        const band3 = document.getElementById('band3');
+        const rBand1 = document.getElementById('r-band1');
+        const rBand2 = document.getElementById('r-band2');
+        const rBand3 = document.getElementById('r-band3');
+
+        const vccText = document.getElementById('vcc-text');
+        const vrText = document.getElementById('vr-text');
+        const vledText = document.getElementById('vled-text');
+
+        const resVled = document.getElementById('res-vled');
+        const resVr = document.getElementById('res-vr');
+        const resCurrent = document.getElementById('res-current');
+        const resPowerR = document.getElementById('res-power-r');
+        const resPowerLed = document.getElementById('res-power-led');
+        const brightnessBar = document.getElementById('brightness-bar');
+
+        let selectedColor = 'red';
+        let selectedVf = 2.0;
+
+        function updateBands(ohms) {
+            const bands = LabUtils.ResistorColors.valueToBands(ohms);
+            if (bands) {
+                band1.style.background = bands.band1.color;
+                band2.style.background = bands.band2.color;
+                band3.style.background = bands.band3.color;
+                rBand1.setAttribute('fill', bands.band1.color);
+                rBand2.setAttribute('fill', bands.band2.color);
+                rBand3.setAttribute('fill', bands.band3.color);
+            }
+        }
+
+        function calculate() {
+            const Vcc = parseFloat(voltageSource.value);
+            const Vf = selectedVf;
+            const targetI = parseFloat(currentSlider.value) / 1000; // mA → A
+
+            currentVal.textContent = currentSlider.value;
+
+            // Calculer résistance nécessaire
+            let R, I;
+            const Vr = Vcc - Vf;
+
+            if (Vr <= 0) {
+                // Tension insuffisante pour cette LED
+                recommendedR.textContent = "⚠️ Tension insuffisante";
+                recommendedR.style.color = '#e74c3c';
+                standardNote.textContent = "La tension d'alimentation est trop faible pour cette LED";
+                ledDisplay.style.background = '#333';
+                ledDisplay.style.boxShadow = 'none';
+                ledBody.setAttribute('fill', '#333');
+                ledGlow.setAttribute('opacity', '0');
+                ledRays.setAttribute('opacity', '0');
+                return;
+            }
+
+            if (manualResistor.value === 'auto') {
+                // Calcul automatique
+                const Rcalc = Vr / targetI;
+                R = LabUtils.findNearestResistor(Rcalc);
+                I = Vr / R;
+                standardNote.textContent = `Calculé: ${Rcalc.toFixed(0)}Ω → Standard: ${R}Ω`;
+            } else {
+                // Résistance manuelle
+                R = parseFloat(manualResistor.value);
+                I = Vr / R;
+                standardNote.textContent = "Valeur sélectionnée manuellement";
+            }
+
+            // Affichages
+            recommendedR.textContent = R >= 1000 ? (R/1000) + ' kΩ' : R + ' Ω';
+            recommendedR.style.color = '#00b894';
+            resistorLabel.textContent = R >= 1000 ? (R/1000) + 'kΩ' : R + 'Ω';
+
+            updateBands(R);
+
+            // Tensions
+            vccText.textContent = Vcc + 'V';
+            vrText.textContent = 'Vr=' + Vr.toFixed(1) + 'V';
+            vledText.textContent = 'Vled=' + Vf.toFixed(1) + 'V';
+
+            // Résultats
+            resVled.textContent = Vf.toFixed(1) + ' V';
+            resVr.textContent = Vr.toFixed(2) + ' V';
+
+            const ImA = I * 1000;
+            resCurrent.textContent = ImA.toFixed(1) + ' mA';
+            resCurrent.className = 'result-value';
+            if (ImA > 20) resCurrent.classList.add('danger');
+            else if (ImA > 16) resCurrent.classList.add('warning');
+
+            const Pr = Vr * I * 1000; // mW
+            const Pled = Vf * I * 1000;
+            resPowerR.textContent = Pr.toFixed(1) + ' mW';
+            resPowerLed.textContent = Pled.toFixed(1) + ' mW';
+
+            // Luminosité (proportionnelle au courant, max à 20mA)
+            const brightness = Math.min(1, ImA / 20);
+            brightnessBar.style.width = (brightness * 100) + '%';
+            brightnessBar.style.background = getLedColor();
+
+            // LED simulée
+            const color = getLedColor();
+            ledDisplay.style.background = color;
+            ledDisplay.style.boxShadow = `0 0 ${30 * brightness}px ${color}, 0 0 ${60 * brightness}px ${color}`;
+
+            // SVG LED
+            ledBody.setAttribute('fill', color);
+            ledGlow.setAttribute('fill', color);
+            ledGlow.setAttribute('opacity', brightness * 0.5);
+            ledRays.setAttribute('stroke', color);
+            ledRays.setAttribute('opacity', brightness);
+
+            ledLabel.textContent = 'LED ' + getColorName();
+        }
+
+        function getLedColor() {
+            const colors = {
+                red: '#ff4444',
+                orange: '#ff8c00',
+                yellow: '#ffcc00',
+                green: '#44ff44',
+                blue: '#4444ff',
+                white: '#ffffff'
+            };
+            return colors[selectedColor] || '#ff4444';
+        }
+
+        function getColorName() {
+            const names = {
+                red: 'Rouge',
+                orange: 'Orange',
+                yellow: 'Jaune',
+                green: 'Verte',
+                blue: 'Bleue',
+                white: 'Blanche'
+            };
+            return names[selectedColor] || 'Rouge';
+        }
+
+        // Event listeners
+        colorButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                colorButtons.forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedColor = btn.dataset.color;
+                selectedVf = parseFloat(btn.dataset.vf);
+                calculate();
+            });
+        });
+
+        voltageSource.addEventListener('change', calculate);
+        currentSlider.addEventListener('input', calculate);
+        manualResistor.addEventListener('change', calculate);
+
+        // Initialisation
+        calculate();
+    </script>
+</body>
+</html>

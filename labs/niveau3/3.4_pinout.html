@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 3.4 - Pinout Interactif | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .pinout-container {
+            display: flex;
+            justify-content: center;
+            padding: 1rem;
+            overflow-x: auto;
+        }
+        .pi-board {
+            background: linear-gradient(145deg, #1a5f1a, #0d3d0d);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            position: relative;
+        }
+        .gpio-header {
+            display: grid;
+            grid-template-columns: repeat(2, 30px);
+            gap: 4px;
+            background: #111;
+            padding: 8px;
+            border-radius: 4px;
+        }
+        .pin {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+            position: relative;
+        }
+        .pin:hover {
+            transform: scale(1.3);
+            z-index: 100;
+            border-color: white;
+        }
+        .pin.selected {
+            transform: scale(1.3);
+            z-index: 100;
+            border-color: #fff;
+            box-shadow: 0 0 15px currentColor;
+        }
+        .pin.power { background: #e74c3c; color: white; }
+        .pin.ground { background: #2c3e50; color: white; }
+        .pin.gpio { background: #27ae60; color: white; }
+        .pin.i2c { background: #3498db; color: white; }
+        .pin.spi { background: #9b59b6; color: white; }
+        .pin.uart { background: #f39c12; color: white; }
+        .pin.pwm { background: #1abc9c; color: white; }
+
+        .pin-info {
+            background: var(--bg-card);
+            border-radius: 8px;
+            padding: 1.5rem;
+            min-height: 300px;
+        }
+        .pin-number-large {
+            font-size: 3rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        .pin-functions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin: 1rem 0;
+        }
+        .pin-function {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            justify-content: center;
+            margin: 1rem 0;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+        }
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+        }
+        .filter-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            justify-content: center;
+            margin: 1rem 0;
+        }
+        .filter-btn {
+            padding: 0.5rem 1rem;
+            border: 2px solid var(--border);
+            background: var(--bg-input);
+            color: var(--text-light);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .filter-btn:hover {
+            border-color: var(--primary);
+        }
+        .filter-btn.active {
+            border-color: var(--accent);
+            background: rgba(0, 184, 148, 0.2);
+        }
+        .usage-example {
+            background: var(--bg-input);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 3.4</span>
+            <h1>Pinout GPIO Interactif</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="3.3_pwm_pratique.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="../niveau4/4.1_capteur_analogique.html">Niveau 4 →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Pinout visuel -->
+        <div class="card">
+            <h2>🔌 Header GPIO 40 broches</h2>
+
+            <div class="filter-buttons">
+                <button class="filter-btn active" onclick="filterPins('all')">Tous</button>
+                <button class="filter-btn" onclick="filterPins('gpio')">GPIO</button>
+                <button class="filter-btn" onclick="filterPins('power')">Alimentation</button>
+                <button class="filter-btn" onclick="filterPins('i2c')">I2C</button>
+                <button class="filter-btn" onclick="filterPins('spi')">SPI</button>
+                <button class="filter-btn" onclick="filterPins('uart')">UART</button>
+                <button class="filter-btn" onclick="filterPins('pwm')">PWM</button>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item"><div class="legend-color" style="background: #e74c3c;"></div> Alimentation</div>
+                <div class="legend-item"><div class="legend-color" style="background: #2c3e50;"></div> Masse (GND)</div>
+                <div class="legend-item"><div class="legend-color" style="background: #27ae60;"></div> GPIO</div>
+                <div class="legend-item"><div class="legend-color" style="background: #3498db;"></div> I2C</div>
+                <div class="legend-item"><div class="legend-color" style="background: #9b59b6;"></div> SPI</div>
+                <div class="legend-item"><div class="legend-color" style="background: #f39c12;"></div> UART</div>
+                <div class="legend-item"><div class="legend-color" style="background: #1abc9c;"></div> PWM Hardware</div>
+            </div>
+
+            <div class="pinout-container">
+                <div class="pi-board">
+                    <div style="text-align: center; color: #8f8; margin-bottom: 10px; font-size: 0.8rem;">
+                        🔲 USB & Ethernet côté →
+                    </div>
+                    <div class="gpio-header" id="gpio-header">
+                        <!-- Pins générés par JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Info du pin sélectionné -->
+        <div class="card">
+            <h2>📋 Détails du Pin</h2>
+
+            <div class="pin-info" id="pin-info">
+                <div style="text-align: center; color: var(--text-muted);">
+                    <p style="font-size: 1.5rem;">👆</p>
+                    <p>Cliquez sur un pin pour voir ses détails</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Référence rapide -->
+        <div class="card full-width">
+            <h2>📊 Référence Rapide</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <h3 style="color: #3498db;">I2C (Bus 1)</h3>
+                    <table class="truth-table">
+                        <tr><td>SDA (Data)</td><td>GPIO 2</td><td>Pin 3</td></tr>
+                        <tr><td>SCL (Clock)</td><td>GPIO 3</td><td>Pin 5</td></tr>
+                    </table>
+                    <div class="code-block" style="margin-top: 0.5rem;">
+<span class="comment"># Activer I2C</span>
+sudo raspi-config
+<span class="comment"># Interface Options → I2C</span>
+
+<span class="comment"># Scanner les appareils</span>
+i2cdetect -y 1
+                    </div>
+                </div>
+
+                <div>
+                    <h3 style="color: #9b59b6;">SPI (Bus 0)</h3>
+                    <table class="truth-table">
+                        <tr><td>MOSI</td><td>GPIO 10</td><td>Pin 19</td></tr>
+                        <tr><td>MISO</td><td>GPIO 9</td><td>Pin 21</td></tr>
+                        <tr><td>SCLK</td><td>GPIO 11</td><td>Pin 23</td></tr>
+                        <tr><td>CE0</td><td>GPIO 8</td><td>Pin 24</td></tr>
+                        <tr><td>CE1</td><td>GPIO 7</td><td>Pin 26</td></tr>
+                    </table>
+                </div>
+
+                <div>
+                    <h3 style="color: #f39c12;">UART</h3>
+                    <table class="truth-table">
+                        <tr><td>TX</td><td>GPIO 14</td><td>Pin 8</td></tr>
+                        <tr><td>RX</td><td>GPIO 15</td><td>Pin 10</td></tr>
+                    </table>
+                    <div class="info-box warning" style="margin-top: 0.5rem;">
+                        <p>⚠️ Par défaut, le UART est utilisé pour la console série. Désactivez-la dans raspi-config si vous voulez l'utiliser.</p>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 style="color: #1abc9c;">PWM Hardware</h3>
+                    <table class="truth-table">
+                        <tr><td>PWM0</td><td>GPIO 12, 18</td><td>Pin 32, 12</td></tr>
+                        <tr><td>PWM1</td><td>GPIO 13, 19</td><td>Pin 33, 35</td></tr>
+                    </table>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">
+                        Utilisez ces pins pour les servos et applications nécessitant un PWM précis.
+                    </p>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">⚡ Limites électriques</h3>
+            <div class="info-box danger">
+                <ul>
+                    <li><strong>Tension GPIO</strong> : 3.3V UNIQUEMENT (pas de tolérance 5V !)</li>
+                    <li><strong>Courant max par pin</strong> : 16 mA</li>
+                    <li><strong>Courant total GPIO</strong> : 50 mA</li>
+                    <li><strong>Pin 3.3V</strong> : 50 mA (régulé)</li>
+                    <li><strong>Pin 5V</strong> : limité par l'alimentation (~1A disponible)</li>
+                </ul>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">🔧 Outils utiles</h3>
+            <div class="code-block">
+<span class="comment"># Voir l'état de tous les GPIO</span>
+pinout              <span class="comment"># Affiche le pinout dans le terminal</span>
+gpio readall        <span class="comment"># État détaillé (nécessite wiringpi)</span>
+
+<span class="comment"># Depuis Python</span>
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> Device
+<span class="function">print</span>(Device.pin_factory)
+
+<span class="comment"># Ressource en ligne</span>
+<span class="comment"># https://pinout.xyz - Référence interactive</span>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        // Définition des 40 pins
+        const pins = [
+            { pin: 1, type: 'power', label: '3V3', gpio: null, functions: ['3.3V Power'], voltage: '3.3V' },
+            { pin: 2, type: 'power', label: '5V', gpio: null, functions: ['5V Power'], voltage: '5V' },
+            { pin: 3, type: 'i2c', label: '2', gpio: 2, functions: ['GPIO2', 'SDA1', 'I2C Data'], voltage: '3.3V' },
+            { pin: 4, type: 'power', label: '5V', gpio: null, functions: ['5V Power'], voltage: '5V' },
+            { pin: 5, type: 'i2c', label: '3', gpio: 3, functions: ['GPIO3', 'SCL1', 'I2C Clock'], voltage: '3.3V' },
+            { pin: 6, type: 'ground', label: 'GND', gpio: null, functions: ['Ground'], voltage: '0V' },
+            { pin: 7, type: 'gpio', label: '4', gpio: 4, functions: ['GPIO4', 'GPCLK0'], voltage: '3.3V' },
+            { pin: 8, type: 'uart', label: '14', gpio: 14, functions: ['GPIO14', 'TXD', 'UART TX'], voltage: '3.3V' },
+            { pin: 9, type: 'ground', label: 'GND', gpio: null, functions: ['Ground'], voltage: '0V' },
+            { pin: 10, type: 'uart', label: '15', gpio: 15, functions: ['GPIO15', 'RXD', 'UART RX'], voltage: '3.3V' },
+            { pin: 11, type: 'gpio', label: '17', gpio: 17, functions: ['GPIO17'], voltage: '3.3V' },
+            { pin: 12, type: 'pwm', label: '18', gpio: 18, functions: ['GPIO18', 'PWM0', 'PCM_CLK'], voltage: '3.3V' },
+            { pin: 13, type: 'gpio', label: '27', gpio: 27, functions: ['GPIO27'], voltage: '3.3V' },
+            { pin: 14, type: 'ground', label: 'GND', gpio: null, functions: ['Ground'], voltage: '0V' },
+            { pin: 15, type: 'gpio', label: '22', gpio: 22, functions: ['GPIO22'], voltage: '3.3V' },
+            { pin: 16, type: 'gpio', label: '23', gpio: 23, functions: ['GPIO23'], voltage: '3.3V' },
+            { pin: 17, type: 'power', label: '3V3', gpio: null, functions: ['3.3V Power'], voltage: '3.3V' },
+            { pin: 18, type: 'gpio', label: '24', gpio: 24, functions: ['GPIO24'], voltage: '3.3V' },
+            { pin: 19, type: 'spi', label: '10', gpio: 10, functions: ['GPIO10', 'MOSI', 'SPI0 MOSI'], voltage: '3.3V' },
+            { pin: 20, type: 'ground', label: 'GND', gpio: null, functions: ['Ground'], voltage: '0V' },
+            { pin: 21, type: 'spi', label: '9', gpio: 9, functions: ['GPIO9', 'MISO', 'SPI0 MISO'], voltage: '3.3V' },
+            { pin: 22, type: 'gpio', label: '25', gpio: 25, functions: ['GPIO25'], voltage: '3.3V' },
+            { pin: 23, type: 'spi', label: '11', gpio: 11, functions: ['GPIO11', 'SCLK', 'SPI0 SCLK'], voltage: '3.3V' },
+            { pin: 24, type: 'spi', label: '8', gpio: 8, functions: ['GPIO8', 'CE0', 'SPI0 CE0'], voltage: '3.3V' },
+            { pin: 25, type: 'ground', label: 'GND', gpio: null, functions: ['Ground'], voltage: '0V' },
+            { pin: 26, type: 'spi', label: '7', gpio: 7, functions: ['GPIO7', 'CE1', 'SPI0 CE1'], voltage: '3.3V' },
+            { pin: 27, type: 'i2c', label: 'ID', gpio: 0, functions: ['ID_SD', 'I2C ID EEPROM'], voltage: '3.3V' },
+            { pin: 28, type: 'i2c', label: 'ID', gpio: 1, functions: ['ID_SC', 'I2C ID EEPROM'], voltage: '3.3V' },
+            { pin: 29, type: 'gpio', label: '5', gpio: 5, functions: ['GPIO5'], voltage: '3.3V' },
+            { pin: 30, type: 'ground', label: 'GND', gpio: null, functions: ['Ground'], voltage: '0V' },
+            { pin: 31, type: 'gpio', label: '6', gpio: 6, functions: ['GPIO6'], voltage: '3.3V' },
+            { pin: 32, type: 'pwm', label: '12', gpio: 12, functions: ['GPIO12', 'PWM0'], voltage: '3.3V' },
+            { pin: 33, type: 'pwm', label: '13', gpio: 13, functions: ['GPIO13', 'PWM1'], voltage: '3.3V' },
+            { pin: 34, type: 'ground', label: 'GND', gpio: null, functions: ['Ground'], voltage: '0V' },
+            { pin: 35, type: 'pwm', label: '19', gpio: 19, functions: ['GPIO19', 'PWM1', 'PCM_FS'], voltage: '3.3V' },
+            { pin: 36, type: 'gpio', label: '16', gpio: 16, functions: ['GPIO16'], voltage: '3.3V' },
+            { pin: 37, type: 'gpio', label: '26', gpio: 26, functions: ['GPIO26'], voltage: '3.3V' },
+            { pin: 38, type: 'gpio', label: '20', gpio: 20, functions: ['GPIO20', 'PCM_DIN'], voltage: '3.3V' },
+            { pin: 39, type: 'ground', label: 'GND', gpio: null, functions: ['Ground'], voltage: '0V' },
+            { pin: 40, type: 'gpio', label: '21', gpio: 21, functions: ['GPIO21', 'PCM_DOUT'], voltage: '3.3V' }
+        ];
+
+        const gpioHeader = document.getElementById('gpio-header');
+        const pinInfo = document.getElementById('pin-info');
+        let selectedPin = null;
+        let currentFilter = 'all';
+
+        // Générer les pins
+        function renderPins() {
+            gpioHeader.innerHTML = '';
+            pins.forEach(p => {
+                const div = document.createElement('div');
+                div.className = `pin ${p.type}`;
+                div.textContent = p.label;
+                div.dataset.pin = p.pin;
+
+                if (currentFilter !== 'all' && p.type !== currentFilter) {
+                    div.style.opacity = '0.3';
+                }
+
+                div.onclick = () => selectPin(p.pin);
+                gpioHeader.appendChild(div);
+            });
+        }
+
+        function selectPin(pinNum) {
+            // Désélectionner l'ancien
+            document.querySelectorAll('.pin').forEach(p => p.classList.remove('selected'));
+
+            // Sélectionner le nouveau
+            const pinEl = document.querySelector(`.pin[data-pin="${pinNum}"]`);
+            pinEl.classList.add('selected');
+
+            const p = pins.find(pin => pin.pin === pinNum);
+            selectedPin = p;
+
+            // Afficher les infos
+            const typeColors = {
+                power: '#e74c3c',
+                ground: '#2c3e50',
+                gpio: '#27ae60',
+                i2c: '#3498db',
+                spi: '#9b59b6',
+                uart: '#f39c12',
+                pwm: '#1abc9c'
+            };
+
+            const typeNames = {
+                power: 'Alimentation',
+                ground: 'Masse',
+                gpio: 'GPIO Général',
+                i2c: 'I2C',
+                spi: 'SPI',
+                uart: 'UART/Série',
+                pwm: 'PWM Hardware'
+            };
+
+            let html = `
+                <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                    <div class="pin-number-large">Pin ${p.pin}</div>
+                    <div>
+                        <div style="font-size: 1.2rem; font-weight: bold;">${p.gpio !== null ? 'GPIO ' + p.gpio : p.label}</div>
+                        <div style="color: ${typeColors[p.type]}; font-weight: bold;">${typeNames[p.type]}</div>
+                    </div>
+                </div>
+
+                <div class="pin-functions">
+                    ${p.functions.map(f => `<span class="pin-function" style="background: ${typeColors[p.type]}; color: white;">${f}</span>`).join('')}
+                </div>
+
+                <div class="results">
+                    <div class="result-row">
+                        <span class="result-label">Numéro physique</span>
+                        <span class="result-value">Pin ${p.pin}</span>
+                    </div>
+                    ${p.gpio !== null ? `
+                    <div class="result-row">
+                        <span class="result-label">Numéro BCM</span>
+                        <span class="result-value">GPIO ${p.gpio}</span>
+                    </div>` : ''}
+                    <div class="result-row">
+                        <span class="result-label">Tension</span>
+                        <span class="result-value">${p.voltage}</span>
+                    </div>
+                </div>
+            `;
+
+            // Ajouter exemple d'usage si GPIO
+            if (p.gpio !== null && p.type !== 'power' && p.type !== 'ground') {
+                html += `
+                    <div class="usage-example">
+                        <h4>💻 Exemple d'utilisation</h4>
+                        <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> ${p.type === 'pwm' ? 'PWMLED' : 'LED'}
+
+led = ${p.type === 'pwm' ? 'PWMLED' : 'LED'}(${p.gpio})
+led.on()
+                        </div>
+                    </div>
+                `;
+            }
+
+            pinInfo.innerHTML = html;
+        }
+
+        function filterPins(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            renderPins();
+        }
+
+        // Initialize
+        renderPins();
+    </script>
+</body>
+</html>

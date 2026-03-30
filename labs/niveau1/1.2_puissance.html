@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 1.2 - Puissance Électrique | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .heat-indicator {
+            width: 100%;
+            height: 30px;
+            background: linear-gradient(to right, #3498db, #2ecc71, #f1c40f, #e67e22, #e74c3c);
+            border-radius: 15px;
+            position: relative;
+            margin: 1rem 0;
+        }
+        .heat-marker {
+            position: absolute;
+            top: -5px;
+            width: 4px;
+            height: 40px;
+            background: white;
+            border-radius: 2px;
+            transition: left 0.3s;
+        }
+        .resistor-heat {
+            transition: all 0.3s;
+        }
+        .wattage-display {
+            font-size: 3rem;
+            font-weight: bold;
+            text-align: center;
+            padding: 1rem;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 1.2</span>
+            <h1>Puissance Électrique</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="1.1_loi_ohm.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="1.3_diviseur_tension.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Circuit et visualisation thermique -->
+        <div class="card">
+            <h2>🔥 Dissipation Thermique</h2>
+            <div class="circuit-container">
+                <svg viewBox="0 0 400 280" id="circuit-svg">
+                    <!-- Circuit de base -->
+                    <line x1="50" y1="60" x2="350" y2="60" stroke="#e74c3c" stroke-width="3"/>
+                    <line x1="350" y1="60" x2="350" y2="220" stroke="#888" stroke-width="3"/>
+                    <line x1="50" y1="220" x2="350" y2="220" stroke="#2c3e50" stroke-width="3"/>
+                    <line x1="50" y1="60" x2="50" y2="220" stroke="#888" stroke-width="3"/>
+
+                    <!-- Source de tension -->
+                    <g transform="translate(50, 140)">
+                        <circle cx="0" cy="0" r="25" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="0" y="5" text-anchor="middle" fill="#e74c3c" font-size="14" id="v-label">12V</text>
+                    </g>
+
+                    <!-- Résistance avec effet thermique -->
+                    <g transform="translate(200, 60)" id="resistor-group">
+                        <rect x="-40" y="-15" width="80" height="30" rx="5" id="resistor-body" fill="#d4a373"/>
+                        <text x="0" y="5" text-anchor="middle" fill="#333" font-size="12" id="r-label">100Ω</text>
+
+                        <!-- Effet de chaleur (cercles concentriques) -->
+                        <circle cx="0" cy="0" r="25" fill="none" stroke="#ff6b6b" stroke-width="1" opacity="0" id="heat1"/>
+                        <circle cx="0" cy="0" r="35" fill="none" stroke="#ff6b6b" stroke-width="1" opacity="0" id="heat2"/>
+                        <circle cx="0" cy="0" r="45" fill="none" stroke="#ff6b6b" stroke-width="1" opacity="0" id="heat3"/>
+                    </g>
+
+                    <!-- Wattmètre -->
+                    <g transform="translate(200, 180)">
+                        <rect x="-50" y="-30" width="100" height="60" rx="8" fill="#1a1a2e" stroke="#9b59b6" stroke-width="2"/>
+                        <text x="0" y="8" text-anchor="middle" fill="#9b59b6" font-size="20" font-weight="bold" id="power-display">1.44W</text>
+                        <text x="0" y="22" text-anchor="middle" fill="#666" font-size="10">WATTMÈTRE</text>
+                    </g>
+
+                    <!-- Flèches de courant -->
+                    <g>
+                        <path d="M 100 60 L 130 60" stroke="#3498db" stroke-width="2" marker-end="url(#arrow)"/>
+                        <path d="M 350 100 L 350 130" stroke="#3498db" stroke-width="2" marker-end="url(#arrow)"/>
+                        <path d="M 300 220 L 270 220" stroke="#3498db" stroke-width="2" marker-end="url(#arrow)"/>
+                        <text x="115" y="50" fill="#3498db" font-size="10" id="i-label">120mA</text>
+                    </g>
+
+                    <!-- Définition de la flèche -->
+                    <defs>
+                        <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                            <path d="M0,0 L0,6 L9,3 z" fill="#3498db"/>
+                        </marker>
+                    </defs>
+                </svg>
+            </div>
+
+            <div class="formula">
+                P = V × I = V²/R = I² × R
+            </div>
+
+            <!-- Indicateur de chaleur -->
+            <p style="text-align: center; color: var(--text-muted);">Niveau de chaleur :</p>
+            <div class="heat-indicator">
+                <div class="heat-marker" id="heat-marker"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted);">
+                <span>Froid</span>
+                <span>Tiède</span>
+                <span>Chaud</span>
+                <span>🔥 Danger</span>
+            </div>
+        </div>
+
+        <!-- Contrôles -->
+        <div class="card">
+            <h2>⚙️ Paramètres</h2>
+            <div class="controls">
+                <div class="control-group">
+                    <label>Tension (V) :</label>
+                    <div class="value-display"><span id="voltage-val">12</span> V</div>
+                    <input type="range" id="voltage" min="1" max="48" step="0.5" value="12">
+                </div>
+
+                <div class="control-group">
+                    <label>Résistance (Ω) :</label>
+                    <div class="value-display"><span id="resistance-val">100</span> Ω</div>
+                    <input type="range" id="resistance" min="10" max="1000" step="10" value="100">
+                </div>
+
+                <div class="control-group">
+                    <label>Type de résistance :</label>
+                    <select id="resistor-type">
+                        <option value="0.25">1/4 W (courante)</option>
+                        <option value="0.5">1/2 W</option>
+                        <option value="1">1 W</option>
+                        <option value="2">2 W</option>
+                        <option value="5">5 W (puissance)</option>
+                        <option value="10">10 W (puissance)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Grand affichage puissance -->
+            <div class="wattage-display" id="wattage-box">
+                <span id="wattage-value">1.44</span> W
+            </div>
+
+            <!-- Résultats -->
+            <div class="results">
+                <div class="result-row">
+                    <span class="result-label">Courant</span>
+                    <span class="result-value" id="res-current">120 mA</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Puissance calculée</span>
+                    <span class="result-value" id="res-power">1.44 W</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Puissance max résistance</span>
+                    <span class="result-value" id="res-max">0.25 W</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Marge de sécurité</span>
+                    <span class="result-value" id="res-margin">-476%</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Énergie (1 heure)</span>
+                    <span class="result-value" id="res-energy">1.44 Wh</span>
+                </div>
+            </div>
+
+            <!-- Alerte -->
+            <div class="info-box danger" id="alert-box" style="display: none;">
+                <h4>⚠️ DANGER - Surchauffe !</h4>
+                <p id="alert-text">La puissance dépasse la capacité de la résistance. Elle va surchauffer et potentiellement brûler !</p>
+            </div>
+        </div>
+
+        <!-- Explications -->
+        <div class="card full-width">
+            <h2>📚 Comprendre la Puissance</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <h3>Qu'est-ce que la puissance ?</h3>
+                    <p>La <strong>puissance</strong> (en Watts) représente l'énergie consommée ou dissipée par seconde. Dans une résistance, cette énergie se transforme en <strong>chaleur</strong>.</p>
+
+                    <div class="info-box" style="margin-top: 1rem;">
+                        <h4>Les 3 formules de puissance</h4>
+                        <ul style="list-style: none; padding: 0;">
+                            <li><code>P = V × I</code> → Tension × Courant</li>
+                            <li><code>P = V² / R</code> → Si on connaît V et R</li>
+                            <li><code>P = I² × R</code> → Si on connaît I et R</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div>
+                    <h3>Pourquoi c'est important ?</h3>
+                    <p>Chaque composant a une <strong>puissance maximale</strong> qu'il peut dissiper sans dommage. Dépasser cette limite cause :</p>
+                    <ul>
+                        <li>🔥 Surchauffe</li>
+                        <li>💨 Fumée (composant grillé)</li>
+                        <li>🔴 Risque d'incendie</li>
+                    </ul>
+
+                    <h3 style="margin-top: 1rem;">Règle de sécurité</h3>
+                    <div class="info-box warning">
+                        <p>Ne jamais dépasser <strong>50-70%</strong> de la puissance nominale pour une durée prolongée. Prévoyez une marge !</p>
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">📊 Guide des résistances</h3>
+            <table class="truth-table">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Puissance</th>
+                        <th>Taille</th>
+                        <th>Usage typique</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Carbone 1/4W</td>
+                        <td>0.25 W</td>
+                        <td>~6mm</td>
+                        <td>Circuits logiques, LEDs, Arduino/Pi</td>
+                    </tr>
+                    <tr>
+                        <td>Carbone 1/2W</td>
+                        <td>0.5 W</td>
+                        <td>~9mm</td>
+                        <td>Applications légèrement plus puissantes</td>
+                    </tr>
+                    <tr>
+                        <td>Métal 1W</td>
+                        <td>1 W</td>
+                        <td>~12mm</td>
+                        <td>Alimentation, moteurs</td>
+                    </tr>
+                    <tr>
+                        <td>Puissance 5W+</td>
+                        <td>5-50 W</td>
+                        <td>Grande</td>
+                        <td>Charges résistives, chauffage</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3 style="margin-top: 1.5rem;">💡 Code Python - Calcul de puissance</h3>
+            <div class="code-block">
+<span class="keyword">def</span> <span class="function">calculer_puissance</span>(voltage, resistance):
+    <span class="string">"""Calcule la puissance dissipée par une résistance"""</span>
+    courant = voltage / resistance
+    puissance = voltage * courant  <span class="comment"># ou voltage**2 / resistance</span>
+    <span class="keyword">return</span> {
+        <span class="string">'courant_ma'</span>: courant * <span class="number">1000</span>,
+        <span class="string">'puissance_mw'</span>: puissance * <span class="number">1000</span>,
+        <span class="string">'puissance_w'</span>: puissance
+    }
+
+<span class="comment"># Exemple : LED avec résistance de 220Ω sur GPIO 3.3V</span>
+result = calculer_puissance(<span class="number">3.3</span>, <span class="number">220</span>)
+<span class="function">print</span>(<span class="string">f"Courant : {result['courant_ma']:.1f} mA"</span>)
+<span class="function">print</span>(<span class="string">f"Puissance : {result['puissance_mw']:.1f} mW"</span>)
+<span class="comment"># Courant : 15.0 mA</span>
+<span class="comment"># Puissance : 49.5 mW → OK pour 1/4W</span>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        const voltageSlider = document.getElementById('voltage');
+        const resistanceSlider = document.getElementById('resistance');
+        const resistorType = document.getElementById('resistor-type');
+
+        const voltageVal = document.getElementById('voltage-val');
+        const resistanceVal = document.getElementById('resistance-val');
+
+        const vLabel = document.getElementById('v-label');
+        const rLabel = document.getElementById('r-label');
+        const iLabel = document.getElementById('i-label');
+        const powerDisplay = document.getElementById('power-display');
+
+        const resCurrent = document.getElementById('res-current');
+        const resPower = document.getElementById('res-power');
+        const resMax = document.getElementById('res-max');
+        const resMargin = document.getElementById('res-margin');
+        const resEnergy = document.getElementById('res-energy');
+
+        const wattageBox = document.getElementById('wattage-box');
+        const wattageValue = document.getElementById('wattage-value');
+
+        const heatMarker = document.getElementById('heat-marker');
+        const alertBox = document.getElementById('alert-box');
+        const alertText = document.getElementById('alert-text');
+
+        const resistorBody = document.getElementById('resistor-body');
+        const heat1 = document.getElementById('heat1');
+        const heat2 = document.getElementById('heat2');
+        const heat3 = document.getElementById('heat3');
+
+        function calculate() {
+            const V = parseFloat(voltageSlider.value);
+            const R = parseFloat(resistanceSlider.value);
+            const maxPower = parseFloat(resistorType.value);
+
+            const I = V / R;
+            const P = V * I;
+            const margin = ((maxPower - P) / maxPower) * 100;
+
+            // Mise à jour des affichages
+            voltageVal.textContent = V;
+            resistanceVal.textContent = R;
+
+            vLabel.textContent = V + 'V';
+            rLabel.textContent = R + 'Ω';
+            iLabel.textContent = (I * 1000).toFixed(0) + 'mA';
+            powerDisplay.textContent = P.toFixed(2) + 'W';
+
+            resCurrent.textContent = (I * 1000).toFixed(1) + ' mA';
+            resPower.textContent = P.toFixed(3) + ' W';
+            resMax.textContent = maxPower + ' W';
+            resMargin.textContent = margin.toFixed(0) + '%';
+            resEnergy.textContent = P.toFixed(2) + ' Wh';
+
+            wattageValue.textContent = P.toFixed(2);
+
+            // Couleur selon la marge
+            resMargin.className = 'result-value';
+            if (margin < 0) {
+                resMargin.classList.add('danger');
+            } else if (margin < 30) {
+                resMargin.classList.add('warning');
+            } else {
+                resMargin.classList.add('success');
+            }
+
+            // Indicateur de chaleur (0-100%)
+            const heatPercent = Math.min(100, (P / maxPower) * 70);
+            heatMarker.style.left = `calc(${heatPercent}% - 2px)`;
+
+            // Couleur de la résistance
+            const heatIntensity = Math.min(1, P / maxPower);
+            const r = Math.round(212 + (255 - 212) * heatIntensity);
+            const g = Math.round(163 - 163 * heatIntensity);
+            const b = Math.round(115 - 115 * heatIntensity);
+            resistorBody.setAttribute('fill', `rgb(${r},${g},${b})`);
+
+            // Effet de chaleur
+            heat1.setAttribute('opacity', heatIntensity > 0.3 ? (heatIntensity - 0.3) : 0);
+            heat2.setAttribute('opacity', heatIntensity > 0.5 ? (heatIntensity - 0.5) : 0);
+            heat3.setAttribute('opacity', heatIntensity > 0.7 ? (heatIntensity - 0.7) : 0);
+
+            // Animation des cercles de chaleur
+            if (heatIntensity > 0.3) {
+                heat1.style.animation = 'pulse 1s infinite';
+                heat2.style.animation = 'pulse 1.5s infinite';
+                heat3.style.animation = 'pulse 2s infinite';
+            } else {
+                heat1.style.animation = 'none';
+                heat2.style.animation = 'none';
+                heat3.style.animation = 'none';
+            }
+
+            // Wattage box color
+            wattageBox.style.background = margin < 0
+                ? 'linear-gradient(135deg, #c0392b, #e74c3c)'
+                : margin < 30
+                    ? 'linear-gradient(135deg, #d35400, #e67e22)'
+                    : 'linear-gradient(135deg, #27ae60, #2ecc71)';
+            wattageBox.style.color = 'white';
+
+            // Alerte
+            if (margin < 0) {
+                alertBox.style.display = 'block';
+                const overPercent = Math.abs(margin);
+                alertText.textContent = `La puissance (${P.toFixed(2)}W) dépasse de ${overPercent.toFixed(0)}% la capacité de la résistance (${maxPower}W). Risque de surchauffe et de destruction !`;
+            } else if (margin < 20) {
+                alertBox.style.display = 'block';
+                alertBox.className = 'info-box warning';
+                alertText.textContent = `Attention : marge de sécurité faible (${margin.toFixed(0)}%). Pour une utilisation prolongée, choisissez une résistance de puissance supérieure.`;
+            } else {
+                alertBox.style.display = 'none';
+                alertBox.className = 'info-box danger';
+            }
+        }
+
+        voltageSlider.addEventListener('input', calculate);
+        resistanceSlider.addEventListener('input', calculate);
+        resistorType.addEventListener('change', calculate);
+
+        // Initialisation
+        calculate();
+    </script>
+</body>
+</html>

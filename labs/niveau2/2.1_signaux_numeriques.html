@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 2.1 - Signaux Numériques | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .signal-display {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+            padding: 2rem;
+            background: #0a0a1a;
+            border-radius: 8px;
+            margin: 1rem 0;
+        }
+        .voltage-meter {
+            width: 80px;
+            height: 200px;
+            background: linear-gradient(to top,
+                #2c3e50 0%,
+                #2c3e50 24%,
+                #e74c3c 24%,
+                #e74c3c 26%,
+                #34495e 26%,
+                #34495e 74%,
+                #27ae60 74%,
+                #27ae60 76%,
+                #2ecc71 76%,
+                #2ecc71 100%
+            );
+            border-radius: 8px;
+            position: relative;
+            border: 2px solid #444;
+        }
+        .voltage-indicator {
+            position: absolute;
+            left: -10px;
+            right: -10px;
+            height: 4px;
+            background: #fff;
+            transition: bottom 0.3s;
+            box-shadow: 0 0 10px #fff;
+        }
+        .state-indicator {
+            font-size: 4rem;
+            font-weight: bold;
+            text-align: center;
+        }
+        .pull-resistor {
+            stroke-dasharray: 5,5;
+            animation: dash 1s linear infinite;
+        }
+        @keyframes dash {
+            to { stroke-dashoffset: -10; }
+        }
+        .noise-warning {
+            animation: shake 0.5s infinite;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-2px); }
+            75% { transform: translateX(2px); }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 2.1</span>
+            <h1>Signaux Numériques</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="../niveau1/1.4_led_resistance.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="2.2_pwm.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Visualisation du signal -->
+        <div class="card">
+            <h2>📊 Niveaux Logiques</h2>
+
+            <div class="signal-display">
+                <div>
+                    <div class="voltage-meter">
+                        <div class="voltage-indicator" id="voltage-indicator"></div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-top: 0.5rem;">
+                        <span>0V</span>
+                        <span>3.3V</span>
+                    </div>
+                </div>
+
+                <div style="text-align: center;">
+                    <div class="state-indicator" id="state-display">HIGH</div>
+                    <div id="state-voltage" style="font-size: 1.5rem; color: var(--accent);">3.3V</div>
+                    <div id="state-binary" style="color: var(--text-muted);">= 1 (binaire)</div>
+                </div>
+
+                <div id="led-indicator" style="width: 60px; height: 60px; border-radius: 50%; background: #27ae60; box-shadow: 0 0 30px #27ae60;"></div>
+            </div>
+
+            <!-- Slider de tension -->
+            <div class="control-group">
+                <label>Tension d'entrée :</label>
+                <div class="value-display"><span id="voltage-val">3.30</span> V</div>
+                <input type="range" id="voltage" min="0" max="3.3" step="0.01" value="3.3">
+            </div>
+
+            <!-- Zones de seuils -->
+            <div style="margin-top: 1rem;">
+                <h3>Seuils logiques (3.3V TTL)</h3>
+                <div style="display: flex; height: 30px; border-radius: 4px; overflow: hidden; margin: 0.5rem 0;">
+                    <div style="flex: 0.8; background: #27ae60; display: flex; align-items: center; justify-content: center; font-size: 0.8rem;">LOW garanti</div>
+                    <div style="flex: 1.2; background: #7f8c8d; display: flex; align-items: center; justify-content: center; font-size: 0.8rem;">Zone indéfinie</div>
+                    <div style="flex: 1.3; background: #e74c3c; display: flex; align-items: center; justify-content: center; font-size: 0.8rem;">HIGH garanti</div>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted);">
+                    <span>0V</span>
+                    <span>0.8V</span>
+                    <span>2.0V</span>
+                    <span>3.3V</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pull-up / Pull-down -->
+        <div class="card">
+            <h2>🔌 Pull-up / Pull-down</h2>
+
+            <div class="circuit-container">
+                <svg viewBox="0 0 400 300" id="pull-circuit">
+                    <!-- VCC -->
+                    <text x="200" y="20" text-anchor="middle" fill="#e74c3c" font-size="12">3.3V (VCC)</text>
+                    <line x1="200" y1="25" x2="200" y2="40" stroke="#e74c3c" stroke-width="2"/>
+
+                    <!-- Pull-up resistor -->
+                    <g id="pullup-group" opacity="1">
+                        <rect x="185" y="40" width="30" height="50" fill="#d4a373" stroke="#8b6914" rx="3"/>
+                        <text x="230" y="70" fill="#aaa" font-size="10">Pull-up 10kΩ</text>
+                        <line x1="200" y1="90" x2="200" y2="110" stroke="#888" stroke-width="2"/>
+                    </g>
+
+                    <!-- Junction point -->
+                    <circle cx="200" cy="130" r="5" fill="#00b894" id="junction"/>
+                    <text x="220" y="135" fill="#00b894" font-size="12" id="gpio-label">→ GPIO (INPUT)</text>
+
+                    <!-- Button -->
+                    <line x1="200" y1="130" x2="200" y2="160" stroke="#888" stroke-width="2"/>
+                    <g transform="translate(200, 190)">
+                        <circle cx="0" cy="-20" r="4" fill="#888"/>
+                        <circle cx="0" cy="20" r="4" fill="#888"/>
+                        <line x1="0" y1="-20" x2="0" y2="20" stroke="#666" stroke-width="3" id="button-contact" transform="rotate(30)"/>
+                        <rect x="-15" y="-5" width="30" height="10" fill="#555" rx="2"/>
+                        <text x="40" y="5" fill="#aaa" font-size="10">Bouton</text>
+                    </g>
+                    <line x1="200" y1="210" x2="200" y2="230" stroke="#888" stroke-width="2"/>
+
+                    <!-- Pull-down resistor -->
+                    <g id="pulldown-group" opacity="0.3">
+                        <line x1="200" y1="130" x2="280" y2="130" stroke="#888" stroke-width="2" stroke-dasharray="5,5"/>
+                        <rect x="265" y="140" width="30" height="50" fill="#d4a373" stroke="#8b6914" rx="3"/>
+                        <text x="310" y="170" fill="#aaa" font-size="10">Pull-down</text>
+                        <line x1="280" y1="190" x2="280" y2="230" stroke="#888" stroke-width="2" stroke-dasharray="5,5"/>
+                    </g>
+
+                    <!-- GND -->
+                    <g transform="translate(200, 250)">
+                        <line x1="-15" y1="0" x2="15" y2="0" stroke="#2c3e50" stroke-width="3"/>
+                        <line x1="-10" y1="6" x2="10" y2="6" stroke="#2c3e50" stroke-width="3"/>
+                        <line x1="-5" y1="12" x2="5" y2="12" stroke="#2c3e50" stroke-width="3"/>
+                    </g>
+                    <text x="200" y="280" text-anchor="middle" fill="#2c3e50" font-size="12">GND</text>
+
+                    <!-- Current flow indicator -->
+                    <g id="current-flow" opacity="0">
+                        <circle r="3" fill="#3498db">
+                            <animateMotion dur="1s" repeatCount="indefinite" path="M200,25 L200,130 L200,250"/>
+                        </circle>
+                    </g>
+                </svg>
+            </div>
+
+            <div style="display: flex; gap: 1rem; margin: 1rem 0; flex-wrap: wrap;">
+                <button class="btn" id="btn-pullup" onclick="setMode('pullup')">Pull-UP (actif)</button>
+                <button class="btn btn-secondary" id="btn-pulldown" onclick="setMode('pulldown')">Pull-DOWN</button>
+                <button class="btn btn-warning" id="btn-floating" onclick="setMode('floating')">Flottant ⚠️</button>
+            </div>
+
+            <div style="display: flex; gap: 1rem; margin: 1rem 0;">
+                <button class="btn btn-success" id="press-btn" onmousedown="pressButton()" onmouseup="releaseButton()" ontouchstart="pressButton()" ontouchend="releaseButton()">
+                    🔘 Maintenir le bouton
+                </button>
+            </div>
+
+            <div class="results">
+                <div class="result-row">
+                    <span class="result-label">Mode</span>
+                    <span class="result-value" id="res-mode">Pull-UP</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">État du bouton</span>
+                    <span class="result-value" id="res-button">Relâché</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Lecture GPIO</span>
+                    <span class="result-value" id="res-gpio">HIGH (1)</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Logique</span>
+                    <span class="result-value" id="res-logic">Active LOW</span>
+                </div>
+            </div>
+
+            <div class="info-box warning" id="floating-warning" style="display: none;">
+                <h4>⚠️ Entrée flottante !</h4>
+                <p>Sans résistance de tirage, l'entrée GPIO capte du bruit et oscille aléatoirement entre HIGH et LOW. Toujours utiliser un pull-up ou pull-down !</p>
+            </div>
+        </div>
+
+        <!-- Explications -->
+        <div class="card full-width">
+            <h2>📚 Comprendre les signaux numériques</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <h3>HIGH vs LOW</h3>
+                    <table class="truth-table">
+                        <thead>
+                            <tr><th>État</th><th>Tension</th><th>Binaire</th><th>Python</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td style="color: #27ae60;">HIGH</td><td>2.0V - 3.3V</td><td>1</td><td>True</td></tr>
+                            <tr><td style="color: #e74c3c;">LOW</td><td>0V - 0.8V</td><td>0</td><td>False</td></tr>
+                            <tr><td style="color: #7f8c8d;">Indéfini</td><td>0.8V - 2.0V</td><td>?</td><td>Instable</td></tr>
+                        </tbody>
+                    </table>
+
+                    <div class="info-box" style="margin-top: 1rem;">
+                        <h4>💡 Pourquoi ces seuils ?</h4>
+                        <p>Les seuils créent une <strong>zone de tolérance</strong> contre le bruit électrique. Un signal légèrement perturbé reste interprété correctement.</p>
+                    </div>
+                </div>
+
+                <div>
+                    <h3>Pull-up vs Pull-down</h3>
+                    <table class="truth-table">
+                        <thead>
+                            <tr><th>Config</th><th>Bouton relâché</th><th>Bouton pressé</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Pull-UP</strong></td>
+                                <td style="color: #27ae60;">HIGH (1)</td>
+                                <td style="color: #e74c3c;">LOW (0)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Pull-DOWN</strong></td>
+                                <td style="color: #e74c3c;">LOW (0)</td>
+                                <td style="color: #27ae60;">HIGH (1)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="info-box warning" style="margin-top: 1rem;">
+                        <h4>⚠️ Logique inversée</h4>
+                        <p>Avec un <strong>pull-up</strong>, le bouton est "active LOW" : pressé = 0, relâché = 1. C'est contre-intuitif mais très courant !</p>
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">🐍 Code Python</h3>
+            <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> Button
+<span class="keyword">from</span> signal <span class="keyword">import</span> pause
+
+<span class="comment"># Bouton avec pull-up interne (par défaut)</span>
+bouton = Button(<span class="number">17</span>, pull_up=<span class="keyword">True</span>)
+<span class="comment"># Active LOW : bouton.is_pressed = True quand connecté à GND</span>
+
+<span class="comment"># Bouton avec pull-down</span>
+bouton_pd = Button(<span class="number">18</span>, pull_up=<span class="keyword">False</span>)
+<span class="comment"># Active HIGH : bouton.is_pressed = True quand connecté à 3.3V</span>
+
+<span class="comment"># Callbacks</span>
+<span class="keyword">def</span> <span class="function">on_press</span>():
+    <span class="function">print</span>(<span class="string">"Bouton pressé !"</span>)
+
+<span class="keyword">def</span> <span class="function">on_release</span>():
+    <span class="function">print</span>(<span class="string">"Bouton relâché"</span>)
+
+bouton.when_pressed = on_press
+bouton.when_released = on_release
+
+pause()  <span class="comment"># Attendre les événements</span>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">📊 Résistances internes du Raspberry Pi</h3>
+            <p>Le GPIO du Pi possède des résistances pull-up et pull-down <strong>programmables</strong> (~50kΩ). Avec gpiozero, elles sont configurées automatiquement.</p>
+
+            <div class="code-block">
+<span class="comment"># Avec RPi.GPIO - configuration manuelle</span>
+<span class="keyword">import</span> RPi.GPIO <span class="keyword">as</span> GPIO
+
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(<span class="number">17</span>, GPIO.IN, pull_up_down=GPIO.PUD_UP)    <span class="comment"># Pull-up</span>
+GPIO.setup(<span class="number">18</span>, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)  <span class="comment"># Pull-down</span>
+GPIO.setup(<span class="number">19</span>, GPIO.IN, pull_up_down=GPIO.PUD_OFF)   <span class="comment"># Flottant (déconseillé!)</span>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        const voltageSlider = document.getElementById('voltage');
+        const voltageVal = document.getElementById('voltage-val');
+        const voltageIndicator = document.getElementById('voltage-indicator');
+        const stateDisplay = document.getElementById('state-display');
+        const stateVoltage = document.getElementById('state-voltage');
+        const stateBinary = document.getElementById('state-binary');
+        const ledIndicator = document.getElementById('led-indicator');
+
+        const pullupGroup = document.getElementById('pullup-group');
+        const pulldownGroup = document.getElementById('pulldown-group');
+        const buttonContact = document.getElementById('button-contact');
+        const junction = document.getElementById('junction');
+        const currentFlow = document.getElementById('current-flow');
+        const floatingWarning = document.getElementById('floating-warning');
+
+        const resMode = document.getElementById('res-mode');
+        const resButton = document.getElementById('res-button');
+        const resGpio = document.getElementById('res-gpio');
+        const resLogic = document.getElementById('res-logic');
+
+        const btnPullup = document.getElementById('btn-pullup');
+        const btnPulldown = document.getElementById('btn-pulldown');
+        const btnFloating = document.getElementById('btn-floating');
+
+        let currentMode = 'pullup';
+        let buttonPressed = false;
+        let floatingInterval = null;
+
+        function updateVoltageDisplay() {
+            const v = parseFloat(voltageSlider.value);
+            voltageVal.textContent = v.toFixed(2);
+
+            // Position de l'indicateur (0V = bottom 0%, 3.3V = bottom 100%)
+            const percent = (v / 3.3) * 100;
+            voltageIndicator.style.bottom = `calc(${percent}% - 2px)`;
+
+            // Déterminer l'état
+            let state, color;
+            if (v < 0.8) {
+                state = 'LOW';
+                color = '#e74c3c';
+                stateDisplay.style.color = color;
+                stateBinary.textContent = '= 0 (binaire)';
+                ledIndicator.style.background = '#333';
+                ledIndicator.style.boxShadow = 'none';
+            } else if (v >= 2.0) {
+                state = 'HIGH';
+                color = '#27ae60';
+                stateDisplay.style.color = color;
+                stateBinary.textContent = '= 1 (binaire)';
+                ledIndicator.style.background = color;
+                ledIndicator.style.boxShadow = `0 0 30px ${color}`;
+            } else {
+                state = 'INDÉFINI';
+                color = '#f39c12';
+                stateDisplay.style.color = color;
+                stateBinary.textContent = '= ? (instable)';
+                ledIndicator.style.background = '#f39c12';
+                ledIndicator.style.boxShadow = '0 0 20px #f39c12';
+            }
+
+            stateDisplay.textContent = state;
+            stateVoltage.textContent = v.toFixed(2) + 'V';
+            stateVoltage.style.color = color;
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+
+            // Reset button states
+            btnPullup.className = 'btn btn-secondary';
+            btnPulldown.className = 'btn btn-secondary';
+            btnFloating.className = 'btn btn-secondary';
+
+            // Clear floating interval
+            if (floatingInterval) {
+                clearInterval(floatingInterval);
+                floatingInterval = null;
+            }
+
+            floatingWarning.style.display = 'none';
+            junction.classList.remove('noise-warning');
+
+            if (mode === 'pullup') {
+                btnPullup.className = 'btn';
+                pullupGroup.setAttribute('opacity', '1');
+                pulldownGroup.setAttribute('opacity', '0.3');
+                resMode.textContent = 'Pull-UP';
+                resLogic.textContent = 'Active LOW';
+            } else if (mode === 'pulldown') {
+                btnPulldown.className = 'btn';
+                pullupGroup.setAttribute('opacity', '0.3');
+                pulldownGroup.setAttribute('opacity', '1');
+                resMode.textContent = 'Pull-DOWN';
+                resLogic.textContent = 'Active HIGH';
+            } else {
+                btnFloating.className = 'btn btn-warning';
+                pullupGroup.setAttribute('opacity', '0.3');
+                pulldownGroup.setAttribute('opacity', '0.3');
+                resMode.textContent = 'Flottant ⚠️';
+                resLogic.textContent = 'Indéfini !';
+                floatingWarning.style.display = 'block';
+                junction.classList.add('noise-warning');
+
+                // Simulate noise
+                floatingInterval = setInterval(() => {
+                    if (!buttonPressed) {
+                        const noise = Math.random() > 0.5 ? 'HIGH ⚡' : 'LOW ⚡';
+                        resGpio.textContent = noise;
+                        resGpio.style.color = '#f39c12';
+                    }
+                }, 100);
+            }
+
+            updateButtonState();
+        }
+
+        function pressButton() {
+            buttonPressed = true;
+            buttonContact.setAttribute('transform', 'rotate(0)');
+            currentFlow.setAttribute('opacity', '1');
+            updateButtonState();
+        }
+
+        function releaseButton() {
+            buttonPressed = false;
+            buttonContact.setAttribute('transform', 'rotate(30)');
+            currentFlow.setAttribute('opacity', '0');
+            updateButtonState();
+        }
+
+        function updateButtonState() {
+            resButton.textContent = buttonPressed ? 'Pressé' : 'Relâché';
+
+            let gpioState;
+            if (currentMode === 'floating' && !buttonPressed) {
+                return; // Handled by interval
+            }
+
+            if (currentMode === 'pullup') {
+                gpioState = buttonPressed ? 'LOW (0)' : 'HIGH (1)';
+                junction.setAttribute('fill', buttonPressed ? '#e74c3c' : '#27ae60');
+            } else if (currentMode === 'pulldown') {
+                gpioState = buttonPressed ? 'HIGH (1)' : 'LOW (0)';
+                junction.setAttribute('fill', buttonPressed ? '#27ae60' : '#e74c3c');
+            } else {
+                gpioState = buttonPressed ? 'LOW (0)' : 'Instable ⚡';
+                junction.setAttribute('fill', '#f39c12');
+            }
+
+            resGpio.textContent = gpioState;
+            resGpio.style.color = gpioState.includes('HIGH') ? '#27ae60' :
+                                   gpioState.includes('LOW') ? '#e74c3c' : '#f39c12';
+        }
+
+        voltageSlider.addEventListener('input', updateVoltageDisplay);
+
+        // Initialize
+        updateVoltageDisplay();
+        setMode('pullup');
+    </script>
+</body>
+</html>

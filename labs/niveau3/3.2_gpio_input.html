@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 3.2 - GPIO Input | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .button-sim {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #3a3a4a, #2a2a3a);
+            border: 4px solid #555;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.1s;
+            user-select: none;
+        }
+        .button-sim:active, .button-sim.pressed {
+            transform: scale(0.95);
+            background: linear-gradient(145deg, #2a2a3a, #3a3a4a);
+            box-shadow: inset 0 4px 8px rgba(0,0,0,0.5);
+            border-color: var(--accent);
+        }
+        .input-row {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            padding: 1rem;
+            background: var(--bg-input);
+            border-radius: 8px;
+            margin: 0.5rem 0;
+        }
+        .state-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-weight: bold;
+            min-width: 80px;
+            text-align: center;
+        }
+        .state-badge.high {
+            background: #27ae60;
+            color: white;
+        }
+        .state-badge.low {
+            background: #e74c3c;
+            color: white;
+        }
+        .event-log {
+            background: #0a0a1a;
+            border-radius: 8px;
+            padding: 1rem;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+        .event-log .event {
+            padding: 2px 0;
+            border-bottom: 1px solid #222;
+        }
+        .event-log .timestamp {
+            color: #888;
+        }
+        .event-log .pressed {
+            color: #27ae60;
+        }
+        .event-log .released {
+            color: #e74c3c;
+        }
+        .interrupt-indicator {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            animation: fadeOut 1s forwards;
+        }
+        @keyframes fadeOut {
+            0% { opacity: 1; background: #27ae60; }
+            100% { opacity: 0; background: transparent; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 3.2</span>
+            <h1>GPIO Input - Lecture de Boutons</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="3.1_gpio_output.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="3.3_pwm_pratique.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Simulation boutons -->
+        <div class="card">
+            <h2>🔘 Boutons Virtuels</h2>
+
+            <div class="input-row">
+                <span class="gpio-label" style="min-width: 80px; font-weight: bold; color: var(--accent);">GPIO 17</span>
+                <div class="button-sim" id="btn-17" onmousedown="pressButton(17)" onmouseup="releaseButton(17)" ontouchstart="pressButton(17)" ontouchend="releaseButton(17)">
+                    <span style="color: #888;">BTN1</span>
+                </div>
+                <div class="state-badge high" id="state-17">HIGH</div>
+                <div style="flex: 1; text-align: right;">
+                    <span style="color: var(--text-muted);">Pull-up</span>
+                    <span id="interrupt-17"></span>
+                </div>
+            </div>
+
+            <div class="input-row">
+                <span class="gpio-label" style="min-width: 80px; font-weight: bold; color: var(--accent);">GPIO 27</span>
+                <div class="button-sim" id="btn-27" onmousedown="pressButton(27)" onmouseup="releaseButton(27)" ontouchstart="pressButton(27)" ontouchend="releaseButton(27)">
+                    <span style="color: #888;">BTN2</span>
+                </div>
+                <div class="state-badge high" id="state-27">HIGH</div>
+                <div style="flex: 1; text-align: right;">
+                    <span style="color: var(--text-muted);">Pull-up</span>
+                    <span id="interrupt-27"></span>
+                </div>
+            </div>
+
+            <div class="input-row">
+                <span class="gpio-label" style="min-width: 80px; font-weight: bold; color: var(--accent);">GPIO 22</span>
+                <div class="button-sim" id="btn-22" onmousedown="pressButton(22)" onmouseup="releaseButton(22)" ontouchstart="pressButton(22)" ontouchend="releaseButton(22)">
+                    <span style="color: #888;">BTN3</span>
+                </div>
+                <div class="state-badge high" id="state-22">HIGH</div>
+                <div style="flex: 1; text-align: right;">
+                    <span style="color: var(--text-muted);">Pull-up</span>
+                    <span id="interrupt-22"></span>
+                </div>
+            </div>
+
+            <!-- Compteurs -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1rem;">
+                <div class="stat-box" style="background: var(--bg-input); padding: 1rem; border-radius: 8px; text-align: center;">
+                    <div style="font-size: 2rem; font-weight: bold; color: var(--accent);" id="count-17">0</div>
+                    <div style="color: var(--text-muted);">Clics BTN1</div>
+                </div>
+                <div class="stat-box" style="background: var(--bg-input); padding: 1rem; border-radius: 8px; text-align: center;">
+                    <div style="font-size: 2rem; font-weight: bold; color: var(--accent);" id="count-27">0</div>
+                    <div style="color: var(--text-muted);">Clics BTN2</div>
+                </div>
+                <div class="stat-box" style="background: var(--bg-input); padding: 1rem; border-radius: 8px; text-align: center;">
+                    <div style="font-size: 2rem; font-weight: bold; color: var(--accent);" id="count-22">0</div>
+                    <div style="color: var(--text-muted);">Clics BTN3</div>
+                </div>
+            </div>
+
+            <button class="btn" onclick="resetCounters()" style="margin-top: 1rem; width: 100%;">🔄 Réinitialiser les compteurs</button>
+        </div>
+
+        <!-- Event Log -->
+        <div class="card">
+            <h2>📋 Journal des événements</h2>
+
+            <div class="control-group">
+                <label>Mode de détection :</label>
+                <select id="detection-mode" onchange="updateMode()">
+                    <option value="both">Appui ET relâchement</option>
+                    <option value="falling">Appui seulement (FALLING)</option>
+                    <option value="rising">Relâchement seulement (RISING)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>Debounce :</label>
+                <div class="value-display"><span id="debounce-val">50</span> ms</div>
+                <input type="range" id="debounce-slider" min="0" max="200" value="50" oninput="document.getElementById('debounce-val').textContent = this.value">
+            </div>
+
+            <div class="event-log" id="event-log">
+                <div class="event"><span class="timestamp">[00:00:00]</span> Système prêt...</div>
+            </div>
+
+            <button class="btn btn-secondary" onclick="clearLog()" style="margin-top: 0.5rem;">Effacer le journal</button>
+
+            <div class="info-box" style="margin-top: 1rem;">
+                <h4>💡 Astuce</h4>
+                <p>Avec <strong>pull-up</strong>, le signal est normalement HIGH et passe à LOW quand le bouton est pressé (logique inversée).</p>
+            </div>
+        </div>
+
+        <!-- Code et explications -->
+        <div class="card full-width">
+            <h2>📚 Lecture GPIO Input</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <h3>Polling (interrogation continue)</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> Button
+<span class="keyword">from</span> time <span class="keyword">import</span> sleep
+
+btn = Button(<span class="number">17</span>)
+
+<span class="comment"># Lecture continue (inefficace)</span>
+<span class="keyword">while True</span>:
+    <span class="keyword">if</span> btn.is_pressed:
+        <span class="function">print</span>(<span class="string">"Bouton pressé !"</span>)
+    sleep(<span class="number">0.1</span>)  <span class="comment"># Éviter 100% CPU</span>
+                    </div>
+                    <div class="info-box warning" style="margin-top: 0.5rem;">
+                        <p>❌ Le polling gaspille du CPU et peut manquer des événements rapides.</p>
+                    </div>
+                </div>
+
+                <div>
+                    <h3>Interruptions (événements)</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> Button
+<span class="keyword">from</span> signal <span class="keyword">import</span> pause
+
+btn = Button(<span class="number">17</span>, bounce_time=<span class="number">0.05</span>)
+
+<span class="keyword">def</span> <span class="function">on_press</span>():
+    <span class="function">print</span>(<span class="string">"Pressé !"</span>)
+
+<span class="keyword">def</span> <span class="function">on_release</span>():
+    <span class="function">print</span>(<span class="string">"Relâché !"</span>)
+
+btn.when_pressed = on_press
+btn.when_released = on_release
+
+pause()  <span class="comment"># Attendre les événements</span>
+                    </div>
+                    <div class="info-box" style="margin-top: 0.5rem;">
+                        <p>✅ Les interruptions sont efficaces : le code ne s'exécute que quand nécessaire.</p>
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">Types de détection (Edge)</h3>
+            <table class="truth-table">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Détecte</th>
+                        <th>Avec Pull-up</th>
+                        <th>Usage</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>FALLING</strong></td>
+                        <td>HIGH → LOW</td>
+                        <td>Appui du bouton</td>
+                        <td>Déclenchement à l'appui</td>
+                    </tr>
+                    <tr>
+                        <td><strong>RISING</strong></td>
+                        <td>LOW → HIGH</td>
+                        <td>Relâchement du bouton</td>
+                        <td>Déclenchement au relâché</td>
+                    </tr>
+                    <tr>
+                        <td><strong>BOTH</strong></td>
+                        <td>Tout changement</td>
+                        <td>Appui ET relâchement</td>
+                        <td>Mesure de durée d'appui</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3 style="margin-top: 1.5rem;">Exemple avancé : Compteur avec hold</h3>
+            <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> Button
+<span class="keyword">from</span> signal <span class="keyword">import</span> pause
+
+btn = Button(<span class="number">17</span>, hold_time=<span class="number">2</span>)  <span class="comment"># Seuil de 2 secondes</span>
+
+counter = <span class="number">0</span>
+
+<span class="keyword">def</span> <span class="function">increment</span>():
+    <span class="keyword">global</span> counter
+    counter += <span class="number">1</span>
+    <span class="function">print</span>(<span class="string">f"Compteur: {counter}"</span>)
+
+<span class="keyword">def</span> <span class="function">reset</span>():
+    <span class="keyword">global</span> counter
+    counter = <span class="number">0</span>
+    <span class="function">print</span>(<span class="string">"Compteur réinitialisé !"</span>)
+
+btn.when_pressed = increment    <span class="comment"># Clic court : +1</span>
+btn.when_held = reset           <span class="comment"># Appui long : reset</span>
+
+pause()
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">🔌 Schéma de câblage</h3>
+            <div style="background: #0a0a1a; padding: 1rem; border-radius: 8px; overflow-x: auto;">
+                <pre style="color: #aaa; margin: 0; font-size: 0.85rem;">
+Configuration Pull-UP (la plus courante) :
+
+    3.3V
+     │
+    [10kΩ]  ← Résistance pull-up (ou utiliser celle interne du Pi)
+     │
+     ├────── GPIO 17 (INPUT)
+     │
+    [BTN]   ← Bouton poussoir
+     │
+    GND
+
+État normal : GPIO lit HIGH (3.3V via résistance)
+Bouton pressé : GPIO lit LOW (connecté à GND)
+                </pre>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        const buttons = {
+            17: { element: document.getElementById('btn-17'), state: document.getElementById('state-17'), count: 0, pressed: false },
+            27: { element: document.getElementById('btn-27'), state: document.getElementById('state-27'), count: 0, pressed: false },
+            22: { element: document.getElementById('btn-22'), state: document.getElementById('state-22'), count: 0, pressed: false }
+        };
+
+        const eventLog = document.getElementById('event-log');
+        let lastEventTime = {};
+
+        function getTimestamp() {
+            const now = new Date();
+            return now.toTimeString().split(' ')[0];
+        }
+
+        function logEvent(gpio, type) {
+            const timestamp = getTimestamp();
+            const className = type === 'pressed' ? 'pressed' : 'released';
+            const text = type === 'pressed' ? 'APPUYÉ' : 'RELÂCHÉ';
+
+            const event = document.createElement('div');
+            event.className = 'event';
+            event.innerHTML = `<span class="timestamp">[${timestamp}]</span> GPIO ${gpio} <span class="${className}">${text}</span>`;
+            eventLog.appendChild(event);
+            eventLog.scrollTop = eventLog.scrollHeight;
+        }
+
+        function showInterrupt(gpio) {
+            const indicator = document.getElementById('interrupt-' + gpio);
+            indicator.innerHTML = '<span class="interrupt-indicator">IRQ!</span>';
+            setTimeout(() => {
+                indicator.innerHTML = '';
+            }, 1000);
+        }
+
+        function pressButton(gpio) {
+            const mode = document.getElementById('detection-mode').value;
+            const debounce = parseInt(document.getElementById('debounce-slider').value);
+
+            // Debounce check
+            const now = Date.now();
+            if (lastEventTime[gpio] && now - lastEventTime[gpio] < debounce) {
+                return;
+            }
+            lastEventTime[gpio] = now;
+
+            buttons[gpio].pressed = true;
+            buttons[gpio].element.classList.add('pressed');
+            buttons[gpio].state.textContent = 'LOW';
+            buttons[gpio].state.classList.remove('high');
+            buttons[gpio].state.classList.add('low');
+
+            if (mode === 'both' || mode === 'falling') {
+                buttons[gpio].count++;
+                document.getElementById('count-' + gpio).textContent = buttons[gpio].count;
+                logEvent(gpio, 'pressed');
+                showInterrupt(gpio);
+            }
+        }
+
+        function releaseButton(gpio) {
+            const mode = document.getElementById('detection-mode').value;
+            const debounce = parseInt(document.getElementById('debounce-slider').value);
+
+            const now = Date.now();
+            if (lastEventTime[gpio] && now - lastEventTime[gpio] < debounce) {
+                return;
+            }
+            lastEventTime[gpio] = now;
+
+            buttons[gpio].pressed = false;
+            buttons[gpio].element.classList.remove('pressed');
+            buttons[gpio].state.textContent = 'HIGH';
+            buttons[gpio].state.classList.remove('low');
+            buttons[gpio].state.classList.add('high');
+
+            if (mode === 'both' || mode === 'rising') {
+                if (mode === 'rising') {
+                    buttons[gpio].count++;
+                    document.getElementById('count-' + gpio).textContent = buttons[gpio].count;
+                }
+                logEvent(gpio, 'released');
+                showInterrupt(gpio);
+            }
+        }
+
+        function resetCounters() {
+            [17, 27, 22].forEach(gpio => {
+                buttons[gpio].count = 0;
+                document.getElementById('count-' + gpio).textContent = '0';
+            });
+        }
+
+        function clearLog() {
+            eventLog.innerHTML = '<div class="event"><span class="timestamp">[' + getTimestamp() + ']</span> Journal effacé...</div>';
+        }
+
+        function updateMode() {
+            const mode = document.getElementById('detection-mode').value;
+            const modeText = {
+                'both': 'Appui ET relâchement',
+                'falling': 'Appui seulement',
+                'rising': 'Relâchement seulement'
+            };
+            logEvent('--', 'Mode: ' + modeText[mode]);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 5.4 - Protocole MQTT | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .mqtt-diagram { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 2rem; background: #0a0a1a; border-radius: 8px; flex-wrap: wrap; }
+        .mqtt-node { padding: 1rem; background: var(--bg-card); border: 2px solid var(--border); border-radius: 8px; text-align: center; min-width: 100px; }
+        .mqtt-broker { background: #9b59b6; border-color: #9b59b6; color: white; }
+        .message-flow { display: flex; flex-direction: column; gap: 0.5rem; max-height: 200px; overflow-y: auto; padding: 1rem; background: #0a0a1a; border-radius: 8px; font-family: monospace; font-size: 0.85rem; }
+        .msg { padding: 0.25rem 0.5rem; border-radius: 4px; }
+        .msg-pub { background: rgba(39,174,96,0.2); border-left: 3px solid #27ae60; }
+        .msg-sub { background: rgba(52,152,219,0.2); border-left: 3px solid #3498db; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div><span class="lab-number">Lab 5.4</span><h1>Protocole MQTT</h1></div>
+        <nav class="nav-links">
+            <a href="5.3_uart.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="../niveau6/6.1_transistor.html">Niveau 6 →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="card">
+            <h2>🌐 Architecture Publish/Subscribe</h2>
+            <div class="mqtt-diagram">
+                <div class="mqtt-node" id="pub1">📡 Capteur Temp<br><small>Publisher</small></div>
+                <div style="color: #27ae60;">→ PUBLISH →</div>
+                <div class="mqtt-node mqtt-broker">🖥️ Broker<br><small>Mosquitto</small></div>
+                <div style="color: #3498db;">→ DELIVER →</div>
+                <div class="mqtt-node" id="sub1">📱 App Mobile<br><small>Subscriber</small></div>
+            </div>
+
+            <div class="control-group" style="margin-top: 1rem;">
+                <label>Topic :</label>
+                <input type="text" id="topic" value="maison/salon/temperature" style="width: 100%; padding: 0.5rem; background: var(--bg-input); border: 1px solid var(--border); color: white; border-radius: 4px;">
+            </div>
+            <div class="control-group">
+                <label>Message :</label>
+                <input type="text" id="message" value="22.5" style="width: 100%; padding: 0.5rem; background: var(--bg-input); border: 1px solid var(--border); color: white; border-radius: 4px;">
+            </div>
+            <button class="btn" onclick="publishMessage()" style="width: 100%;">📤 Publier</button>
+
+            <h3 style="margin-top: 1rem;">Messages</h3>
+            <div class="message-flow" id="messages">
+                <div class="msg msg-sub">🔔 Subscribed to: maison/#</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📋 Topics MQTT</h2>
+            <div class="info-box">
+                <p>Les topics sont organisés hiérarchiquement comme des chemins de fichiers :</p>
+                <ul>
+                    <li><code>maison/salon/temperature</code></li>
+                    <li><code>maison/cuisine/lumiere</code></li>
+                    <li><code>jardin/arrosage/etat</code></li>
+                </ul>
+            </div>
+
+            <h3>Wildcards</h3>
+            <table class="truth-table">
+                <tr><td><code>+</code></td><td>Un niveau</td><td><code>maison/+/temperature</code> → salon, cuisine...</td></tr>
+                <tr><td><code>#</code></td><td>Tous les niveaux</td><td><code>maison/#</code> → tout sous maison</td></tr>
+            </table>
+        </div>
+
+        <div class="card full-width">
+            <h2>📚 Code Python</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 1rem;">
+                <div>
+                    <h3>Publisher (Capteur)</h3>
+                    <div class="code-block">
+<span class="keyword">import</span> paho.mqtt.client <span class="keyword">as</span> mqtt
+<span class="keyword">import</span> json
+
+client = mqtt.Client()
+client.connect(<span class="string">"localhost"</span>, <span class="number">1883</span>)
+
+<span class="comment"># Publier une mesure</span>
+data = {<span class="string">"temperature"</span>: <span class="number">22.5</span>, <span class="string">"humidity"</span>: <span class="number">55</span>}
+client.publish(
+    <span class="string">"maison/salon/capteurs"</span>,
+    json.dumps(data)
+)
+
+client.disconnect()
+                    </div>
+                </div>
+                <div>
+                    <h3>Subscriber (Récepteur)</h3>
+                    <div class="code-block">
+<span class="keyword">import</span> paho.mqtt.client <span class="keyword">as</span> mqtt
+
+<span class="keyword">def</span> <span class="function">on_message</span>(client, userdata, msg):
+    <span class="function">print</span>(<span class="string">f"{msg.topic}: {msg.payload.decode()}"</span>)
+
+client = mqtt.Client()
+client.on_message = on_message
+client.connect(<span class="string">"localhost"</span>, <span class="number">1883</span>)
+client.subscribe(<span class="string">"maison/#"</span>)  <span class="comment"># Tout</span>
+client.loop_forever()
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">Installation Mosquitto</h3>
+            <div class="code-block">
+<span class="comment"># Installer le broker</span>
+sudo apt install mosquitto mosquitto-clients
+
+<span class="comment"># Démarrer</span>
+sudo systemctl enable mosquitto
+sudo systemctl start mosquitto
+
+<span class="comment"># Test en ligne de commande</span>
+mosquitto_sub -t "test/#" &
+mosquitto_pub -t "test/hello" -m "World"
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer"><p>Labs Interactifs Raspberry Pi</p></footer>
+
+    <script>
+        const messagesDiv = document.getElementById('messages');
+
+        function publishMessage() {
+            const topic = document.getElementById('topic').value;
+            const message = document.getElementById('message').value;
+
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'msg msg-pub';
+            msgDiv.innerHTML = `📤 <strong>${topic}</strong>: ${message}`;
+            messagesDiv.appendChild(msgDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+            // Simulate delivery
+            setTimeout(() => {
+                const delDiv = document.createElement('div');
+                delDiv.className = 'msg msg-sub';
+                delDiv.innerHTML = `📥 <strong>${topic}</strong>: ${message}`;
+                messagesDiv.appendChild(delDiv);
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }, 500);
+        }
+
+        // Simulate incoming messages
+        setInterval(() => {
+            const topics = ['maison/cuisine/lumiere', 'jardin/arrosage', 'garage/porte'];
+            const values = ['ON', 'OFF', '75%', 'OPEN', 'CLOSED'];
+            const topic = topics[Math.floor(Math.random() * topics.length)];
+            const value = values[Math.floor(Math.random() * values.length)];
+
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'msg msg-sub';
+            msgDiv.innerHTML = `📥 <strong>${topic}</strong>: ${value}`;
+            messagesDiv.appendChild(msgDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }, 5000);
+    </script>
+</body>
+</html>

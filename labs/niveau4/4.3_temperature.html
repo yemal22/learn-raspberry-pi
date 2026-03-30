@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 4.3 - Capteur de Température DHT22 | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .sensor-display { display: flex; gap: 2rem; justify-content: center; flex-wrap: wrap; padding: 2rem; background: #0a0a1a; border-radius: 8px; }
+        .gauge { width: 150px; height: 150px; position: relative; }
+        .gauge-bg { fill: none; stroke: #333; stroke-width: 15; }
+        .gauge-fill { fill: none; stroke-width: 15; stroke-linecap: round; transition: stroke-dasharray 0.5s; }
+        .gauge-text { font-size: 1.8rem; font-weight: bold; }
+        .gauge-label { font-size: 0.9rem; fill: #888; }
+        .data-timeline { background: #0a0a1a; border-radius: 8px; padding: 10px; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 4.3</span>
+            <h1>Capteur de Température DHT22</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="4.2_ultrasonique.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="4.4_mouvement_pir.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="card">
+            <h2>🌡️ Données en temps réel</h2>
+            <div class="sensor-display">
+                <div style="text-align: center;">
+                    <svg class="gauge" viewBox="0 0 100 100">
+                        <circle class="gauge-bg" cx="50" cy="50" r="40"/>
+                        <circle class="gauge-fill" id="temp-gauge" cx="50" cy="50" r="40" stroke="#e74c3c" transform="rotate(-90 50 50)" stroke-dasharray="0, 251"/>
+                        <text class="gauge-text" x="50" y="50" text-anchor="middle" fill="#e74c3c" id="temp-value">22.5</text>
+                        <text class="gauge-label" x="50" y="68" text-anchor="middle">°C</text>
+                    </svg>
+                    <div style="color: var(--text-muted);">Température</div>
+                </div>
+                <div style="text-align: center;">
+                    <svg class="gauge" viewBox="0 0 100 100">
+                        <circle class="gauge-bg" cx="50" cy="50" r="40"/>
+                        <circle class="gauge-fill" id="hum-gauge" cx="50" cy="50" r="40" stroke="#3498db" transform="rotate(-90 50 50)" stroke-dasharray="0, 251"/>
+                        <text class="gauge-text" x="50" y="50" text-anchor="middle" fill="#3498db" id="hum-value">55</text>
+                        <text class="gauge-label" x="50" y="68" text-anchor="middle">%</text>
+                    </svg>
+                    <div style="color: var(--text-muted);">Humidité</div>
+                </div>
+            </div>
+            <div class="control-group" style="margin-top: 1rem;">
+                <label>Simuler température (-40°C à 80°C) :</label>
+                <input type="range" id="temp-slider" min="-40" max="80" value="22" oninput="updateSensor()">
+            </div>
+            <div class="control-group">
+                <label>Simuler humidité (0-100%) :</label>
+                <input type="range" id="hum-slider" min="0" max="100" value="55" oninput="updateSensor()">
+            </div>
+            <h3>Graphique temps réel</h3>
+            <div class="data-timeline"><canvas id="chart" height="150"></canvas></div>
+        </div>
+
+        <div class="card">
+            <h2>📋 Caractéristiques DHT22</h2>
+            <table class="truth-table">
+                <tr><td>Alimentation</td><td>3.3V - 5V</td></tr>
+                <tr><td>Plage température</td><td>-40°C à +80°C (±0.5°C)</td></tr>
+                <tr><td>Plage humidité</td><td>0% - 100% (±2%)</td></tr>
+                <tr><td>Intervalle de lecture</td><td>2 secondes minimum</td></tr>
+                <tr><td>Protocole</td><td>1-Wire propriétaire</td></tr>
+            </table>
+            <div class="info-box" style="margin-top: 1rem;">
+                <h4>vs DHT11</h4>
+                <p>Le DHT22 est plus précis et a une plage plus large que le DHT11, mais coûte un peu plus cher.</p>
+            </div>
+        </div>
+
+        <div class="card full-width">
+            <h2>📚 Code Python</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 1rem;">
+                <div>
+                    <h3>Câblage</h3>
+                    <pre style="background: #0a0a1a; padding: 1rem; border-radius: 8px; color: #aaa;">
+DHT22     Raspberry Pi
+───────────────────────
+VCC   ──── 3.3V ou 5V
+GND   ──── GND
+DATA  ──── GPIO 4
+       └──[10kΩ]── VCC
+       (Pull-up recommandé)</pre>
+                </div>
+                <div>
+                    <h3>Code</h3>
+                    <div class="code-block">
+<span class="keyword">import</span> adafruit_dht
+<span class="keyword">import</span> board
+
+dht = adafruit_dht.DHT22(board.D4)
+
+<span class="keyword">try</span>:
+    temp = dht.temperature
+    hum = dht.humidity
+    <span class="function">print</span>(<span class="string">f"{temp}°C, {hum}%"</span>)
+<span class="keyword">except</span> RuntimeError:
+    <span class="function">print</span>(<span class="string">"Erreur de lecture"</span>)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer"><p>Labs Interactifs Raspberry Pi</p></footer>
+
+    <script>
+        const tempData = [], humData = [];
+        const canvas = document.getElementById('chart');
+        const ctx = canvas.getContext('2d');
+
+        function updateSensor() {
+            const temp = parseFloat(document.getElementById('temp-slider').value);
+            const hum = parseFloat(document.getElementById('hum-slider').value);
+
+            document.getElementById('temp-value').textContent = temp.toFixed(1);
+            document.getElementById('hum-value').textContent = hum.toFixed(0);
+
+            const tempPct = (temp + 40) / 120;
+            const humPct = hum / 100;
+            document.getElementById('temp-gauge').style.strokeDasharray = `${tempPct * 251}, 251`;
+            document.getElementById('hum-gauge').style.strokeDasharray = `${humPct * 251}, 251`;
+
+            tempData.push(temp);
+            humData.push(hum);
+            if (tempData.length > 50) { tempData.shift(); humData.shift(); }
+            drawChart();
+        }
+
+        function drawChart() {
+            canvas.width = canvas.offsetWidth;
+            ctx.fillStyle = '#0a0a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const w = canvas.width, h = canvas.height;
+            const stepX = w / 50;
+
+            ctx.strokeStyle = '#e74c3c';
+            ctx.beginPath();
+            tempData.forEach((v, i) => {
+                const y = h - ((v + 40) / 120) * h;
+                i === 0 ? ctx.moveTo(i * stepX, y) : ctx.lineTo(i * stepX, y);
+            });
+            ctx.stroke();
+
+            ctx.strokeStyle = '#3498db';
+            ctx.beginPath();
+            humData.forEach((v, i) => {
+                const y = h - (v / 100) * h;
+                i === 0 ? ctx.moveTo(i * stepX, y) : ctx.lineTo(i * stepX, y);
+            });
+            ctx.stroke();
+        }
+
+        updateSensor();
+        setInterval(() => {
+            document.getElementById('temp-slider').value = parseFloat(document.getElementById('temp-slider').value) + (Math.random() - 0.5) * 2;
+            document.getElementById('hum-slider').value = parseFloat(document.getElementById('hum-slider').value) + (Math.random() - 0.5) * 3;
+            updateSensor();
+        }, 2000);
+    </script>
+</body>
+</html>

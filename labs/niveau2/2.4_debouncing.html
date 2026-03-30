@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 2.4 - Debouncing | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .signal-canvas {
+            background: #001a00;
+            border-radius: 8px;
+            display: block;
+            width: 100%;
+        }
+        .bounce-demo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+            padding: 2rem;
+            background: #0a0a1a;
+            border-radius: 8px;
+            flex-wrap: wrap;
+        }
+        .physical-button {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #3a3a4a, #2a2a3a);
+            border: 4px solid #444;
+            cursor: pointer;
+            transition: all 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            color: #888;
+            user-select: none;
+        }
+        .physical-button:active {
+            transform: scale(0.95);
+            background: linear-gradient(145deg, #2a2a3a, #3a3a4a);
+            box-shadow: inset 0 4px 8px rgba(0,0,0,0.5);
+        }
+        .counter-display {
+            font-size: 4rem;
+            font-weight: bold;
+            color: var(--accent);
+            text-align: center;
+            min-width: 150px;
+        }
+        .counter-label {
+            font-size: 1rem;
+            color: var(--text-muted);
+        }
+        .bounce-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .stat-box {
+            background: var(--bg-input);
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+        .method-toggle {
+            display: flex;
+            gap: 0.5rem;
+            justify-content: center;
+            margin: 1rem 0;
+        }
+        .bounce-indicator {
+            display: flex;
+            gap: 4px;
+            justify-content: center;
+            margin: 1rem 0;
+        }
+        .bounce-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #444;
+            transition: all 0.1s;
+        }
+        .bounce-dot.active {
+            background: #e74c3c;
+            box-shadow: 0 0 10px #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 2.4</span>
+            <h1>Debouncing (Anti-rebond)</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="2.3_portes_logiques.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="../niveau3/3.1_gpio_output.html">Niveau 3 →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Démonstration -->
+        <div class="card">
+            <h2>🔘 Simulation de Rebonds</h2>
+
+            <div class="bounce-demo">
+                <div style="text-align: center;">
+                    <div class="physical-button" id="bounce-button">
+                        <span>PUSH</span>
+                    </div>
+                    <p style="margin-top: 0.5rem; color: var(--text-muted);">Cliquez pour simuler</p>
+                </div>
+
+                <div>
+                    <div class="counter-display" id="raw-counter">0</div>
+                    <div class="counter-label">Compteur BRUT</div>
+                    <div style="font-size: 0.8rem; color: #e74c3c;">(avec rebonds)</div>
+                </div>
+
+                <div>
+                    <div class="counter-display" id="clean-counter" style="color: #27ae60;">0</div>
+                    <div class="counter-label">Compteur PROPRE</div>
+                    <div style="font-size: 0.8rem; color: #27ae60;">(avec debounce)</div>
+                </div>
+            </div>
+
+            <!-- Indicateur de rebonds -->
+            <div>
+                <label style="display: block; text-align: center; margin-bottom: 0.5rem;">Rebonds détectés :</label>
+                <div class="bounce-indicator" id="bounce-indicator">
+                    <div class="bounce-dot"></div>
+                    <div class="bounce-dot"></div>
+                    <div class="bounce-dot"></div>
+                    <div class="bounce-dot"></div>
+                    <div class="bounce-dot"></div>
+                    <div class="bounce-dot"></div>
+                    <div class="bounce-dot"></div>
+                    <div class="bounce-dot"></div>
+                </div>
+            </div>
+
+            <!-- Oscilloscope -->
+            <h3 style="margin-top: 1rem;">Signal du bouton</h3>
+            <canvas class="signal-canvas" id="bounce-canvas" height="150"></canvas>
+
+            <!-- Stats -->
+            <div class="bounce-stats">
+                <div class="stat-box">
+                    <div class="stat-value" id="bounce-count" style="color: #e74c3c;">0</div>
+                    <div>Rebonds ce clic</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="bounce-duration">0</div>
+                    <div>Durée rebonds (ms)</div>
+                </div>
+            </div>
+
+            <button class="btn" onclick="resetCounters()" style="margin-top: 1rem; width: 100%;">🔄 Réinitialiser les compteurs</button>
+        </div>
+
+        <!-- Contrôles debounce -->
+        <div class="card">
+            <h2>⚙️ Paramètres</h2>
+
+            <div class="control-group">
+                <label>Nombre de rebonds simulés :</label>
+                <div class="value-display"><span id="bounces-val">5</span></div>
+                <input type="range" id="bounces-slider" min="0" max="15" value="5">
+            </div>
+
+            <div class="control-group">
+                <label>Durée des rebonds (ms) :</label>
+                <div class="value-display"><span id="duration-val">30</span> ms</div>
+                <input type="range" id="duration-slider" min="5" max="100" value="30">
+            </div>
+
+            <div class="control-group">
+                <label>Délai de debounce (ms) :</label>
+                <div class="value-display"><span id="debounce-val">50</span> ms</div>
+                <input type="range" id="debounce-slider" min="10" max="200" value="50">
+            </div>
+
+            <h3 style="margin-top: 1rem;">Méthode de debounce</h3>
+            <div class="method-toggle">
+                <button class="btn" id="btn-software" onclick="setMethod('software')">Software (Timer)</button>
+                <button class="btn btn-secondary" id="btn-hardware" onclick="setMethod('hardware')">Hardware (RC)</button>
+            </div>
+
+            <div class="info-box" id="method-info">
+                <h4>Debounce Software</h4>
+                <p>Ignore les changements d'état pendant une durée définie après le premier changement. Simple à implémenter en code.</p>
+            </div>
+        </div>
+
+        <!-- Explications -->
+        <div class="card full-width">
+            <h2>📚 Comprendre le Bouncing</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <h3>Qu'est-ce que le bouncing ?</h3>
+                    <p>Quand un bouton mécanique est pressé ou relâché, les contacts métalliques ne se stabilisent pas instantanément. Ils <strong>rebondissent</strong> plusieurs fois sur quelques millisecondes.</p>
+
+                    <div class="info-box" style="margin-top: 1rem;">
+                        <h4>Conséquences</h4>
+                        <ul>
+                            <li>Un clic = plusieurs détections (5-20 rebonds typiques)</li>
+                            <li>Compteur incrémenté plusieurs fois</li>
+                            <li>Comportement erratique de l'application</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div>
+                    <h3>Solutions</h3>
+
+                    <h4 style="color: #3498db;">1. Software Debounce</h4>
+                    <p style="font-size: 0.9rem;">Attendre que le signal soit stable pendant X ms avant d'accepter le changement.</p>
+
+                    <h4 style="color: #27ae60; margin-top: 1rem;">2. Hardware Debounce (RC)</h4>
+                    <p style="font-size: 0.9rem;">Circuit RC qui lisse les transitions. Le condensateur se charge/décharge lentement.</p>
+
+                    <div style="background: #0a0a1a; padding: 1rem; border-radius: 8px; margin-top: 1rem;">
+                        <svg viewBox="0 0 300 100" style="width: 100%;">
+                            <!-- RC Circuit -->
+                            <text x="10" y="15" fill="#aaa" font-size="10">Circuit RC</text>
+                            <line x1="30" y1="50" x2="60" y2="50" stroke="#888" stroke-width="2"/>
+                            <rect x="60" y="40" width="40" height="20" fill="#d4a373"/>
+                            <text x="80" y="75" text-anchor="middle" fill="#aaa" font-size="9">10kΩ</text>
+                            <line x1="100" y1="50" x2="130" y2="50" stroke="#888" stroke-width="2"/>
+                            <line x1="130" y1="35" x2="130" y2="50" stroke="#3498db" stroke-width="2"/>
+                            <line x1="125" y1="35" x2="135" y2="35" stroke="#3498db" stroke-width="2"/>
+                            <line x1="125" y1="30" x2="135" y2="30" stroke="#3498db" stroke-width="2"/>
+                            <line x1="130" y1="30" x2="130" y2="20" stroke="#888" stroke-width="2"/>
+                            <text x="145" y="35" fill="#aaa" font-size="9">100nF</text>
+                            <line x1="130" y1="50" x2="180" y2="50" stroke="#888" stroke-width="2"/>
+                            <text x="180" y="45" fill="#00b894" font-size="10">→ GPIO</text>
+                            <!-- GND -->
+                            <line x1="130" y1="20" x2="130" y2="15" stroke="#888" stroke-width="2"/>
+                            <line x1="120" y1="15" x2="140" y2="15" stroke="#2c3e50" stroke-width="2"/>
+                        </svg>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); text-align: center;">τ = R × C = 10kΩ × 100nF = 1ms</p>
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">🐍 Code Python - Debounce</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1rem;">
+                <div>
+                    <h4>Avec gpiozero (recommandé)</h4>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> Button
+<span class="keyword">from</span> signal <span class="keyword">import</span> pause
+
+<span class="comment"># Debounce intégré : bounce_time en secondes</span>
+bouton = Button(<span class="number">17</span>, bounce_time=<span class="number">0.05</span>)  <span class="comment"># 50ms</span>
+
+compteur = <span class="number">0</span>
+
+<span class="keyword">def</span> <span class="function">on_press</span>():
+    <span class="keyword">global</span> compteur
+    compteur += <span class="number">1</span>
+    <span class="function">print</span>(<span class="string">f"Clic #{compteur}"</span>)
+
+bouton.when_pressed = on_press
+
+pause()
+                    </div>
+                </div>
+
+                <div>
+                    <h4>Debounce manuel</h4>
+                    <div class="code-block">
+<span class="keyword">import</span> RPi.GPIO <span class="keyword">as</span> GPIO
+<span class="keyword">import</span> time
+
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(<span class="number">17</span>, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+
+last_time = <span class="number">0</span>
+DEBOUNCE_MS = <span class="number">50</span>
+
+<span class="keyword">def</span> <span class="function">callback</span>(channel):
+    <span class="keyword">global</span> last_time
+    now = time.time() * <span class="number">1000</span>
+    <span class="keyword">if</span> now - last_time > DEBOUNCE_MS:
+        <span class="function">print</span>(<span class="string">"Clic valide !"</span>)
+        last_time = now
+
+GPIO.add_event_detect(<span class="number">17</span>, GPIO.FALLING,
+    callback=callback,
+    bouncetime=<span class="number">50</span>)  <span class="comment"># Aussi disponible ici</span>
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">📊 Comparaison des méthodes</h3>
+            <table class="truth-table">
+                <thead>
+                    <tr>
+                        <th>Méthode</th>
+                        <th>Avantages</th>
+                        <th>Inconvénients</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Software Timer</strong></td>
+                        <td>Simple, gratuit, configurable</td>
+                        <td>Consomme CPU, latence</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Hardware RC</strong></td>
+                        <td>Zéro CPU, filtrage analogique</td>
+                        <td>Composants supplémentaires, moins flexible</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Schmitt Trigger</strong></td>
+                        <td>Transitions nettes, robuste</td>
+                        <td>IC supplémentaire (74HC14)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        const bounceButton = document.getElementById('bounce-button');
+        const rawCounter = document.getElementById('raw-counter');
+        const cleanCounter = document.getElementById('clean-counter');
+        const bounceCount = document.getElementById('bounce-count');
+        const bounceDuration = document.getElementById('bounce-duration');
+        const bounceIndicator = document.getElementById('bounce-indicator');
+        const bounceDots = bounceIndicator.querySelectorAll('.bounce-dot');
+
+        const bouncesSlider = document.getElementById('bounces-slider');
+        const durationSlider = document.getElementById('duration-slider');
+        const debounceSlider = document.getElementById('debounce-slider');
+        const bouncesVal = document.getElementById('bounces-val');
+        const durationVal = document.getElementById('duration-val');
+        const debounceVal = document.getElementById('debounce-val');
+
+        const canvas = document.getElementById('bounce-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let rawCount = 0;
+        let cleanCount = 0;
+        let currentMethod = 'software';
+        let lastCleanTime = 0;
+        let signalData = [];
+
+        function resetCounters() {
+            rawCount = 0;
+            cleanCount = 0;
+            rawCounter.textContent = '0';
+            cleanCounter.textContent = '0';
+            bounceCount.textContent = '0';
+            bounceDuration.textContent = '0';
+            signalData = [];
+            drawSignal();
+        }
+
+        function setMethod(method) {
+            currentMethod = method;
+            document.getElementById('btn-software').className = method === 'software' ? 'btn' : 'btn btn-secondary';
+            document.getElementById('btn-hardware').className = method === 'hardware' ? 'btn' : 'btn btn-secondary';
+
+            const methodInfo = document.getElementById('method-info');
+            if (method === 'software') {
+                methodInfo.innerHTML = '<h4>Debounce Software</h4><p>Ignore les changements d\'état pendant une durée définie après le premier changement. Simple à implémenter en code.</p>';
+            } else {
+                methodInfo.innerHTML = '<h4>Debounce Hardware (RC)</h4><p>Un circuit RC filtre les transitions rapides. Le condensateur se charge/décharge progressivement, lissant les rebonds.</p>';
+            }
+        }
+
+        function drawSignal() {
+            canvas.width = canvas.offsetWidth;
+            const width = canvas.width;
+            const height = canvas.height;
+
+            ctx.fillStyle = '#001a00';
+            ctx.fillRect(0, 0, width, height);
+
+            // Grid
+            ctx.strokeStyle = '#003300';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < width; i += 20) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, height);
+                ctx.stroke();
+            }
+
+            if (signalData.length < 2) return;
+
+            // Signal brut
+            ctx.strokeStyle = '#e74c3c';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            let x = 0;
+            const step = width / signalData.length;
+            signalData.forEach((val, i) => {
+                const y = val ? 30 : height - 30;
+                if (i === 0) ctx.moveTo(x, y);
+                else {
+                    ctx.lineTo(x, signalData[i-1] ? 30 : height - 30);
+                    ctx.lineTo(x, y);
+                }
+                x += step;
+            });
+            ctx.stroke();
+
+            // Labels
+            ctx.fillStyle = '#e74c3c';
+            ctx.font = '10px sans-serif';
+            ctx.fillText('Signal brut', 10, 20);
+        }
+
+        function simulateBounce() {
+            const numBounces = parseInt(bouncesSlider.value);
+            const duration = parseInt(durationSlider.value);
+            const debounceTime = parseInt(debounceSlider.value);
+
+            // Reset dots
+            bounceDots.forEach(dot => dot.classList.remove('active'));
+
+            // Generate bounce events
+            signalData = [];
+            let bouncesDetected = 0;
+            const now = Date.now();
+            const canTriggerClean = now - lastCleanTime > debounceTime;
+
+            // Initial press
+            signalData.push(1);
+            rawCount++;
+            rawCounter.textContent = rawCount;
+
+            // Simulate bounces
+            const bounceInterval = duration / (numBounces * 2);
+            let state = 1;
+
+            for (let i = 0; i < numBounces * 2; i++) {
+                setTimeout(() => {
+                    state = 1 - state;
+                    signalData.push(state);
+
+                    if (state === 1) {
+                        bouncesDetected++;
+                        rawCount++;
+                        rawCounter.textContent = rawCount;
+
+                        if (bouncesDetected <= bounceDots.length) {
+                            bounceDots[bouncesDetected - 1].classList.add('active');
+                        }
+                    }
+
+                    bounceCount.textContent = bouncesDetected;
+                    drawSignal();
+                }, i * bounceInterval);
+            }
+
+            // Clean count (debounced)
+            if (canTriggerClean) {
+                cleanCount++;
+                cleanCounter.textContent = cleanCount;
+                lastCleanTime = now;
+            }
+
+            bounceDuration.textContent = duration;
+
+            // Final stable state
+            setTimeout(() => {
+                signalData.push(1);
+                drawSignal();
+            }, duration);
+        }
+
+        // Event listeners
+        bounceButton.addEventListener('click', simulateBounce);
+
+        bouncesSlider.addEventListener('input', () => {
+            bouncesVal.textContent = bouncesSlider.value;
+        });
+
+        durationSlider.addEventListener('input', () => {
+            durationVal.textContent = durationSlider.value;
+        });
+
+        debounceSlider.addEventListener('input', () => {
+            debounceVal.textContent = debounceSlider.value;
+        });
+
+        // Resize handler
+        window.addEventListener('resize', drawSignal);
+
+        // Initialize
+        drawSignal();
+    </script>
+</body>
+</html>

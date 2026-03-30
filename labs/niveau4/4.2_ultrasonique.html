@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 4.2 - Capteur Ultrasonique HC-SR04 | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .ultrasonic-sim {
+            position: relative;
+            padding: 2rem;
+            background: linear-gradient(to right, #0a0a1a 0%, #1a1a2e 100%);
+            border-radius: 8px;
+            overflow: hidden;
+            min-height: 300px;
+        }
+        .sensor {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #27ae60;
+            padding: 10px 15px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+        }
+        .sensor-eyes {
+            display: flex;
+            gap: 10px;
+            margin-top: 5px;
+        }
+        .sensor-eye {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #666;
+            border: 2px solid #888;
+        }
+        .obstacle {
+            position: absolute;
+            right: 50px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 100px;
+            background: #e74c3c;
+            border-radius: 4px;
+            cursor: ew-resize;
+        }
+        .wave {
+            position: absolute;
+            left: 80px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 0;
+            height: 2px;
+            background: linear-gradient(to right, #3498db, transparent);
+            opacity: 0;
+        }
+        .wave.outgoing {
+            background: linear-gradient(to right, #3498db, transparent);
+        }
+        .wave.returning {
+            background: linear-gradient(to left, #27ae60, transparent);
+        }
+        .distance-display {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+        }
+        .timing-diagram {
+            background: #0a0a1a;
+            border-radius: 8px;
+            padding: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 4.2</span>
+            <h1>Capteur Ultrasonique HC-SR04</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="4.1_capteur_analogique.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="4.3_temperature.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Simulation -->
+        <div class="card">
+            <h2>📡 Simulation de mesure</h2>
+
+            <div class="ultrasonic-sim" id="sim-container">
+                <div class="sensor">
+                    <div>HC-SR04</div>
+                    <div class="sensor-eyes">
+                        <div class="sensor-eye" id="eye-tx"></div>
+                        <div class="sensor-eye" id="eye-rx"></div>
+                    </div>
+                </div>
+
+                <div class="wave" id="wave"></div>
+
+                <div class="obstacle" id="obstacle"></div>
+
+                <div class="distance-display">
+                    <div style="font-size: 3rem; font-weight: bold; color: var(--accent);" id="distance-value">25.0</div>
+                    <div style="color: var(--text-muted);">cm</div>
+                </div>
+            </div>
+
+            <div class="control-group" style="margin-top: 1rem;">
+                <label>Distance de l'obstacle :</label>
+                <div class="value-display"><span id="distance-slider-val">25</span> cm</div>
+                <input type="range" id="distance-slider" min="2" max="400" value="25" oninput="updateDistance()">
+            </div>
+
+            <button class="btn" onclick="triggerMeasurement()" style="width: 100%;">📡 Déclencher une mesure</button>
+
+            <div class="results" style="margin-top: 1rem;">
+                <div class="result-row">
+                    <span class="result-label">Temps aller-retour</span>
+                    <span class="result-value" id="res-time">1456 µs</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Distance calculée</span>
+                    <span class="result-value" id="res-distance">25.0 cm</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Vitesse du son utilisée</span>
+                    <span class="result-value">343 m/s (à 20°C)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Diagramme de timing -->
+        <div class="card">
+            <h2>⏱️ Diagramme de timing</h2>
+
+            <div class="timing-diagram">
+                <canvas id="timing-canvas" width="500" height="180"></canvas>
+            </div>
+
+            <div class="formula" style="margin-top: 1rem;">
+                Distance = (Temps_echo × Vitesse_son) / 2 = (Temps_µs × 0.0343) / 2 cm
+            </div>
+
+            <div class="info-box" style="margin-top: 1rem;">
+                <h4>Fonctionnement</h4>
+                <ol style="margin-left: 1.5rem;">
+                    <li><strong>TRIG</strong> : Envoyer une impulsion HIGH de 10µs</li>
+                    <li><strong>TX</strong> : Le capteur émet 8 impulsions à 40kHz</li>
+                    <li><strong>ECHO</strong> : Passe à HIGH pendant le temps aller-retour</li>
+                    <li><strong>Calcul</strong> : Mesurer la durée de ECHO et calculer la distance</li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- Code et câblage -->
+        <div class="card full-width">
+            <h2>📚 Implémentation</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <h3>⚠️ Câblage avec diviseur de tension</h3>
+                    <div style="background: #0a0a1a; padding: 1rem; border-radius: 8px; font-family: monospace; font-size: 0.85rem;">
+                        <pre style="margin: 0; color: #aaa;">
+HC-SR04     Raspberry Pi
+─────────────────────────
+VCC    ──── 5V
+GND    ──── GND
+TRIG   ──── GPIO 23
+
+         ┌──[1kΩ]──┐
+ECHO ────┤         ├── GPIO 24
+         └──[2kΩ]──┘
+               │
+              GND
+
+⚠️ IMPORTANT: Le diviseur de tension
+est OBLIGATOIRE pour ECHO (5V → 3.3V)</pre>
+                    </div>
+
+                    <div class="info-box danger" style="margin-top: 1rem;">
+                        <h4>⚠️ Attention 5V !</h4>
+                        <p>Le HC-SR04 fonctionne en 5V. La pin ECHO sort du 5V quand elle est HIGH. Sans diviseur de tension, vous risquez d'<strong>endommager le GPIO</strong> du Pi !</p>
+                    </div>
+                </div>
+
+                <div>
+                    <h3>Code Python (gpiozero)</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> DistanceSensor
+<span class="keyword">from</span> time <span class="keyword">import</span> sleep
+
+<span class="comment"># Créer le capteur</span>
+sensor = DistanceSensor(
+    echo=<span class="number">24</span>,
+    trigger=<span class="number">23</span>,
+    max_distance=<span class="number">4</span>  <span class="comment"># 4 mètres max</span>
+)
+
+<span class="keyword">while True</span>:
+    <span class="comment"># Distance en mètres</span>
+    distance_m = sensor.distance
+
+    <span class="comment"># Convertir en cm</span>
+    distance_cm = distance_m * <span class="number">100</span>
+
+    <span class="function">print</span>(<span class="string">f"Distance: {distance_cm:.1f} cm"</span>)
+    sleep(<span class="number">0.5</span>)
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">Caractéristiques du HC-SR04</h3>
+            <table class="truth-table">
+                <thead>
+                    <tr>
+                        <th>Paramètre</th>
+                        <th>Valeur</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td>Alimentation</td><td>5V DC</td></tr>
+                    <tr><td>Courant de veille</td><td>&lt; 2mA</td></tr>
+                    <tr><td>Plage de mesure</td><td>2 cm - 400 cm</td></tr>
+                    <tr><td>Précision</td><td>± 3mm</td></tr>
+                    <tr><td>Angle de détection</td><td>~15°</td></tr>
+                    <tr><td>Fréquence ultrason</td><td>40 kHz</td></tr>
+                </tbody>
+            </table>
+
+            <h3 style="margin-top: 1.5rem;">Filtrage des mesures</h3>
+            <div class="code-block">
+<span class="keyword">import</span> statistics
+
+<span class="keyword">def</span> <span class="function">mesure_filtree</span>(sensor, n=<span class="number">5</span>):
+    <span class="string">"""Prend n mesures et retourne la médiane"""</span>
+    mesures = []
+    <span class="keyword">for</span> _ <span class="keyword">in</span> <span class="function">range</span>(n):
+        d = sensor.distance * <span class="number">100</span>  <span class="comment"># en cm</span>
+        <span class="keyword">if</span> <span class="number">2</span> < d < <span class="number">400</span>:  <span class="comment"># Plage valide</span>
+            mesures.append(d)
+        sleep(<span class="number">0.05</span>)
+
+    <span class="keyword">if</span> mesures:
+        <span class="keyword">return</span> statistics.median(mesures)
+    <span class="keyword">return</span> <span class="keyword">None</span>
+
+<span class="comment"># Utilisation</span>
+distance = mesure_filtree(sensor)
+<span class="keyword">if</span> distance:
+    <span class="function">print</span>(<span class="string">f"Distance filtrée: {distance:.1f} cm"</span>)
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        const simContainer = document.getElementById('sim-container');
+        const obstacle = document.getElementById('obstacle');
+        const wave = document.getElementById('wave');
+        const distanceSlider = document.getElementById('distance-slider');
+        const eyeTx = document.getElementById('eye-tx');
+        const eyeRx = document.getElementById('eye-rx');
+
+        let distance = 25;
+        let isDragging = false;
+
+        function updateDistance() {
+            distance = parseInt(distanceSlider.value);
+            document.getElementById('distance-slider-val').textContent = distance;
+            document.getElementById('distance-value').textContent = distance.toFixed(1);
+
+            // Position de l'obstacle (80px = capteur, max at right edge - 50px)
+            const containerWidth = simContainer.offsetWidth - 140;
+            const obstaclePos = 80 + (distance / 400) * containerWidth;
+            obstacle.style.left = obstaclePos + 'px';
+
+            // Calcul du temps
+            const timeUs = Math.round((distance * 2) / 0.0343);
+            document.getElementById('res-time').textContent = timeUs + ' µs';
+            document.getElementById('res-distance').textContent = distance.toFixed(1) + ' cm';
+
+            drawTiming();
+        }
+
+        function triggerMeasurement() {
+            // Animation TX (émission)
+            eyeTx.style.background = '#3498db';
+            eyeTx.style.boxShadow = '0 0 10px #3498db';
+
+            // Wave animation
+            const containerWidth = simContainer.offsetWidth;
+            const obstaclePos = parseInt(obstacle.style.left) || 200;
+
+            wave.style.width = '0';
+            wave.style.opacity = '1';
+            wave.className = 'wave outgoing';
+
+            const animDuration = distance * 3; // ms based on distance
+
+            // Outgoing wave
+            wave.style.transition = `width ${animDuration}ms linear`;
+            setTimeout(() => {
+                wave.style.width = (obstaclePos - 80) + 'px';
+            }, 10);
+
+            // Return wave
+            setTimeout(() => {
+                eyeTx.style.background = '#666';
+                eyeTx.style.boxShadow = 'none';
+                eyeRx.style.background = '#27ae60';
+                eyeRx.style.boxShadow = '0 0 10px #27ae60';
+
+                wave.className = 'wave returning';
+                wave.style.transition = `width ${animDuration}ms linear`;
+                wave.style.width = '0';
+            }, animDuration + 50);
+
+            // Reset
+            setTimeout(() => {
+                eyeRx.style.background = '#666';
+                eyeRx.style.boxShadow = 'none';
+                wave.style.opacity = '0';
+            }, animDuration * 2 + 100);
+        }
+
+        function drawTiming() {
+            const canvas = document.getElementById('timing-canvas');
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+
+            ctx.fillStyle = '#0a0a1a';
+            ctx.fillRect(0, 0, width, height);
+
+            // Labels
+            ctx.fillStyle = '#888';
+            ctx.font = '12px sans-serif';
+            ctx.fillText('TRIG', 10, 35);
+            ctx.fillText('ECHO', 10, 95);
+            ctx.fillText('Ultrason', 10, 155);
+
+            // Time scale
+            const timeUs = Math.round((distance * 2) / 0.0343);
+            const scale = width / (timeUs + 500);
+
+            // TRIG signal (10µs pulse)
+            ctx.strokeStyle = '#f39c12';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(50, 40);
+            ctx.lineTo(100, 40);
+            ctx.lineTo(100, 15);
+            ctx.lineTo(110, 15);
+            ctx.lineTo(110, 40);
+            ctx.lineTo(width - 20, 40);
+            ctx.stroke();
+            ctx.fillStyle = '#f39c12';
+            ctx.fillText('10µs', 95, 12);
+
+            // ECHO signal
+            const echoStart = 130;
+            const echoWidth = Math.min(width - echoStart - 40, timeUs * scale * 0.3);
+            ctx.strokeStyle = '#27ae60';
+            ctx.beginPath();
+            ctx.moveTo(50, 100);
+            ctx.lineTo(echoStart, 100);
+            ctx.lineTo(echoStart, 75);
+            ctx.lineTo(echoStart + echoWidth, 75);
+            ctx.lineTo(echoStart + echoWidth, 100);
+            ctx.lineTo(width - 20, 100);
+            ctx.stroke();
+            ctx.fillStyle = '#27ae60';
+            ctx.fillText(timeUs + 'µs', echoStart + echoWidth/2 - 20, 70);
+
+            // Ultrasound bursts
+            ctx.strokeStyle = '#3498db';
+            ctx.beginPath();
+            const burstStart = 115;
+            for (let i = 0; i < 8; i++) {
+                const x = burstStart + i * 8;
+                ctx.moveTo(x, 160);
+                ctx.lineTo(x, 140);
+                ctx.lineTo(x + 4, 140);
+                ctx.lineTo(x + 4, 160);
+            }
+            ctx.stroke();
+            ctx.fillStyle = '#3498db';
+            ctx.fillText('8× 40kHz', burstStart + 20, 175);
+        }
+
+        // Draggable obstacle
+        obstacle.addEventListener('mousedown', () => isDragging = true);
+        document.addEventListener('mouseup', () => isDragging = false);
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const rect = simContainer.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const newDistance = Math.round(((x - 80) / (rect.width - 140)) * 400);
+            distanceSlider.value = Math.max(2, Math.min(400, newDistance));
+            updateDistance();
+        });
+
+        // Initialize
+        updateDistance();
+    </script>
+</body>
+</html>

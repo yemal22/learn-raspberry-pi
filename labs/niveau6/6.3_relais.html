@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 6.3 - Module Relais | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .relay-sim { padding: 2rem; background: #0a0a1a; border-radius: 8px; }
+        .relay-module { background: #2c3e50; padding: 1.5rem; border-radius: 8px; display: inline-block; }
+        .relay { display: flex; align-items: center; gap: 1rem; margin: 0.5rem 0; }
+        .relay-body { width: 60px; height: 40px; background: #1a1a2e; border: 2px solid #444; border-radius: 4px; position: relative; }
+        .relay-coil { position: absolute; left: 5px; top: 5px; width: 20px; height: 30px; background: #666; border-radius: 2px; }
+        .relay-contact { position: absolute; right: 5px; top: 50%; width: 20px; height: 3px; background: #888; transform-origin: left center; transition: transform 0.2s; }
+        .relay-contact.closed { transform: rotate(0deg); background: #27ae60; }
+        .relay-contact.open { transform: rotate(-30deg); }
+        .relay-led { width: 10px; height: 10px; border-radius: 50%; background: #333; }
+        .relay-led.on { background: #e74c3c; box-shadow: 0 0 10px #e74c3c; }
+        .appliance { padding: 1rem 2rem; background: #333; border-radius: 8px; text-align: center; transition: all 0.3s; }
+        .appliance.on { background: #f39c12; color: #000; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div><span class="lab-number">Lab 6.3</span><h1>Module Relais</h1></div>
+        <nav class="nav-links">
+            <a href="6.2_pont_h.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="6.4_alimentation.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="card">
+            <h2>🔌 Simulation Module 2 Relais</h2>
+            <div class="relay-sim">
+                <div style="display: flex; gap: 3rem; flex-wrap: wrap; justify-content: center; align-items: center;">
+                    <div class="relay-module">
+                        <div style="color: #fff; font-weight: bold; margin-bottom: 1rem;">MODULE RELAIS</div>
+                        <div class="relay">
+                            <div class="relay-led" id="led1"></div>
+                            <div class="relay-body">
+                                <div class="relay-coil"></div>
+                                <div class="relay-contact open" id="contact1"></div>
+                            </div>
+                            <span style="color: #aaa;">CH1</span>
+                        </div>
+                        <div class="relay">
+                            <div class="relay-led" id="led2"></div>
+                            <div class="relay-body">
+                                <div class="relay-coil"></div>
+                                <div class="relay-contact open" id="contact2"></div>
+                            </div>
+                            <span style="color: #aaa;">CH2</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="appliance" id="lamp">💡 Lampe 230V</div>
+                        <div style="margin-top: 1rem;" class="appliance" id="fan">🌀 Ventilateur</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem;">
+                <button class="btn" onclick="toggleRelay(1)">Toggle CH1</button>
+                <button class="btn btn-secondary" onclick="toggleRelay(2)">Toggle CH2</button>
+                <button class="btn btn-danger" onclick="allOff()">Tout OFF</button>
+            </div>
+
+            <div class="info-box danger" style="margin-top: 1rem;">
+                <h4>⚠️ DANGER - Haute tension !</h4>
+                <p>Les relais permettent de contrôler du 230V AC. Manipulez avec <strong>EXTREME PRUDENCE</strong>. En cas de doute, faites appel à un électricien qualifié.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📋 Bornier du relais</h2>
+            <table class="truth-table">
+                <tr><td><strong>COM</strong></td><td>Common - Contact commun</td></tr>
+                <tr><td><strong>NO</strong></td><td>Normally Open - Ouvert au repos, fermé quand activé</td></tr>
+                <tr><td><strong>NC</strong></td><td>Normally Closed - Fermé au repos, ouvert quand activé</td></tr>
+            </table>
+
+            <div class="info-box" style="margin-top: 1rem;">
+                <p>💡 <strong>Active LOW</strong> : La plupart des modules relais s'activent quand le GPIO est à LOW (masse). Vérifiez votre module !</p>
+            </div>
+        </div>
+
+        <div class="card full-width">
+            <h2>📚 Code Python</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem;">
+                <div>
+                    <h3>Câblage</h3>
+                    <pre style="background: #0a0a1a; padding: 1rem; border-radius: 8px; color: #aaa;">
+Module Relais   Raspberry Pi
+─────────────────────────────
+VCC        ──── 5V
+GND        ──── GND
+IN1        ──── GPIO 17
+IN2        ──── GPIO 27
+
+Côté AC (230V) :
+Phase ──── COM
+         ┌── NO ──── Appareil ──┐
+         │                      │
+         └── (Neutre) ──────────┘</pre>
+                </div>
+                <div>
+                    <h3>Code</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> OutputDevice
+
+<span class="comment"># Active LOW (la plupart des modules)</span>
+relay1 = OutputDevice(<span class="number">17</span>, active_high=<span class="keyword">False</span>)
+relay2 = OutputDevice(<span class="number">27</span>, active_high=<span class="keyword">False</span>)
+
+relay1.on()   <span class="comment"># Active le relais</span>
+relay1.off()  <span class="comment"># Désactive</span>
+
+<span class="comment"># Avec timing</span>
+relay1.on()
+sleep(<span class="number">5</span>)
+relay1.off()
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer"><p>Labs Interactifs Raspberry Pi</p></footer>
+
+    <script>
+        const relayState = [false, false];
+
+        function toggleRelay(ch) {
+            relayState[ch-1] = !relayState[ch-1];
+            const on = relayState[ch-1];
+
+            document.getElementById('led' + ch).classList.toggle('on', on);
+            document.getElementById('contact' + ch).classList.toggle('closed', on);
+            document.getElementById('contact' + ch).classList.toggle('open', !on);
+
+            if (ch === 1) {
+                document.getElementById('lamp').classList.toggle('on', on);
+                document.getElementById('lamp').textContent = on ? '💡 Lampe ON' : '💡 Lampe 230V';
+            } else {
+                document.getElementById('fan').classList.toggle('on', on);
+                document.getElementById('fan').textContent = on ? '🌀 Ventilateur ON' : '🌀 Ventilateur';
+            }
+        }
+
+        function allOff() {
+            [1, 2].forEach(ch => {
+                if (relayState[ch-1]) toggleRelay(ch);
+            });
+        }
+    </script>
+</body>
+</html>

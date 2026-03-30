@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 1.1 - Loi d'Ohm | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 1.1</span>
+            <h1>Loi d'Ohm</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="../index.html">← Accueil</a>
+            <a href="1.2_puissance.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Schéma du circuit -->
+        <div class="card">
+            <h2>🔌 Circuit Interactif</h2>
+            <div class="circuit-container">
+                <svg viewBox="0 0 400 250" id="circuit-svg">
+                    <!-- Fils -->
+                    <line x1="50" y1="50" x2="350" y2="50" stroke="#e74c3c" stroke-width="3"/>
+                    <line x1="350" y1="50" x2="350" y2="200" stroke="#888" stroke-width="3"/>
+                    <line x1="50" y1="200" x2="350" y2="200" stroke="#2c3e50" stroke-width="3"/>
+                    <line x1="50" y1="50" x2="50" y2="200" stroke="#888" stroke-width="3"/>
+
+                    <!-- Source de tension -->
+                    <g transform="translate(50, 125)">
+                        <circle cx="0" cy="0" r="25" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="0" y="5" text-anchor="middle" fill="#e74c3c" font-size="14" font-weight="bold" id="voltage-label">5V</text>
+                        <text x="-5" y="-30" fill="#e74c3c" font-size="12">+</text>
+                        <text x="-5" y="45" fill="#2c3e50" font-size="12">-</text>
+                    </g>
+
+                    <!-- Résistance -->
+                    <g transform="translate(200, 50)">
+                        <rect x="-30" y="-10" width="60" height="20" fill="#d4a373" stroke="#8b6914" stroke-width="2" rx="3"/>
+                        <!-- Bandes de couleurs -->
+                        <rect x="-22" y="-10" width="6" height="20" id="band1" fill="#8B4513"/>
+                        <rect x="-12" y="-10" width="6" height="20" id="band2" fill="#000"/>
+                        <rect x="-2" y="-10" width="6" height="20" id="band3" fill="#ff0000"/>
+                        <rect x="16" y="-10" width="6" height="20" fill="#FFD700"/>
+                        <text x="0" y="35" text-anchor="middle" fill="#aaa" font-size="12" id="resistance-label">1 kΩ</text>
+                    </g>
+
+                    <!-- Ampèremètre -->
+                    <g transform="translate(350, 125)">
+                        <circle cx="0" cy="0" r="20" fill="#1a1a2e" stroke="#3498db" stroke-width="2"/>
+                        <text x="0" y="5" text-anchor="middle" fill="#3498db" font-size="14" font-weight="bold">A</text>
+                    </g>
+
+                    <!-- Flèche courant -->
+                    <g id="current-arrow">
+                        <line x1="280" y1="50" x2="310" y2="50" stroke="#3498db" stroke-width="2"/>
+                        <polygon points="310,45 320,50 310,55" fill="#3498db"/>
+                        <text x="295" y="40" fill="#3498db" font-size="10" id="current-label">5 mA</text>
+                    </g>
+
+                    <!-- Indicateur électrons -->
+                    <g id="electrons">
+                        <circle class="electron" cx="100" cy="50" r="4" fill="#3498db"/>
+                        <circle class="electron" cx="150" cy="50" r="4" fill="#3498db"/>
+                        <circle class="electron" cx="250" cy="50" r="4" fill="#3498db"/>
+                    </g>
+                </svg>
+            </div>
+
+            <div class="formula">
+                V = R × I &nbsp;&nbsp;|&nbsp;&nbsp; I = V / R &nbsp;&nbsp;|&nbsp;&nbsp; R = V / I
+            </div>
+        </div>
+
+        <!-- Contrôles -->
+        <div class="card">
+            <h2>⚙️ Paramètres</h2>
+            <div class="controls">
+                <!-- Mode de calcul -->
+                <div class="control-group">
+                    <label>Mode de calcul :</label>
+                    <select id="calc-mode">
+                        <option value="current">Calculer le Courant (I)</option>
+                        <option value="voltage">Calculer la Tension (V)</option>
+                        <option value="resistance">Calculer la Résistance (R)</option>
+                    </select>
+                </div>
+
+                <!-- Tension -->
+                <div class="control-group" id="voltage-control">
+                    <label>Tension (V) :</label>
+                    <div class="value-display"><span id="voltage-value">5.00</span> V</div>
+                    <input type="range" id="voltage-slider" min="0" max="24" step="0.1" value="5">
+                </div>
+
+                <!-- Résistance -->
+                <div class="control-group" id="resistance-control">
+                    <label>Résistance (R) :</label>
+                    <div class="value-display"><span id="resistance-value">1.00</span> kΩ</div>
+                    <input type="range" id="resistance-slider" min="1" max="100" step="0.1" value="1">
+                    <small style="color: var(--text-muted);">1Ω - 100kΩ (échelle logarithmique)</small>
+                </div>
+
+                <!-- Courant -->
+                <div class="control-group" id="current-control" style="display:none;">
+                    <label>Courant (I) :</label>
+                    <div class="value-display"><span id="current-input-value">5.00</span> mA</div>
+                    <input type="range" id="current-slider" min="0.1" max="100" step="0.1" value="5">
+                </div>
+            </div>
+
+            <!-- Résultats -->
+            <div class="results">
+                <h3>📊 Résultats</h3>
+                <div class="result-row">
+                    <span class="result-label">Tension (V)</span>
+                    <span class="result-value" id="result-voltage">5.00 V</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Courant (I)</span>
+                    <span class="result-value" id="result-current">5.00 mA</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Résistance (R)</span>
+                    <span class="result-value" id="result-resistance">1.00 kΩ</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Puissance dissipée</span>
+                    <span class="result-value" id="result-power">25.00 mW</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Explications -->
+        <div class="card full-width">
+            <h2>📚 Comprendre la Loi d'Ohm</h2>
+
+            <div class="info-box">
+                <h4>🔑 Concept Clé</h4>
+                <p>La <strong>loi d'Ohm</strong> établit la relation entre tension, courant et résistance.
+                C'est la base de tout calcul électrique !</p>
+            </div>
+
+            <h3>Les trois grandeurs</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 1rem 0;">
+                <div class="meter">
+                    <div class="meter-value" style="color: #e74c3c;">V</div>
+                    <div class="meter-unit">Tension (Volts)</div>
+                    <p style="font-size: 0.85rem; margin-top: 0.5rem; color: var(--text-muted);">
+                        Force qui "pousse" les électrons. Comme la pression de l'eau.
+                    </p>
+                </div>
+                <div class="meter">
+                    <div class="meter-value" style="color: #3498db;">I</div>
+                    <div class="meter-unit">Courant (Ampères)</div>
+                    <p style="font-size: 0.85rem; margin-top: 0.5rem; color: var(--text-muted);">
+                        Quantité d'électrons qui passent. Comme le débit d'eau.
+                    </p>
+                </div>
+                <div class="meter">
+                    <div class="meter-value" style="color: #f39c12;">R</div>
+                    <div class="meter-unit">Résistance (Ohms)</div>
+                    <p style="font-size: 0.85rem; margin-top: 0.5rem; color: var(--text-muted);">
+                        Opposition au passage du courant. Comme un tuyau étroit.
+                    </p>
+                </div>
+            </div>
+
+            <h3>Analogie hydraulique</h3>
+            <div class="info-box">
+                <p>🚰 Imaginez un tuyau d'arrosage :</p>
+                <ul style="margin-left: 1.5rem;">
+                    <li><strong>Tension (V)</strong> = Pression de l'eau</li>
+                    <li><strong>Courant (I)</strong> = Débit d'eau</li>
+                    <li><strong>Résistance (R)</strong> = Diamètre du tuyau (étroit = plus de résistance)</li>
+                </ul>
+                <p style="margin-top: 0.5rem;">Plus la pression est forte et moins le tuyau résiste, plus l'eau coule vite !</p>
+            </div>
+
+            <h3>💡 Application Raspberry Pi</h3>
+            <div class="code-block">
+<span class="comment"># Calcul de résistance pour une LED</span>
+Vcc = <span class="number">3.3</span>      <span class="comment"># Tension GPIO du Pi</span>
+Vled = <span class="number">2.0</span>     <span class="comment"># Chute de tension LED rouge</span>
+I = <span class="number">0.020</span>      <span class="comment"># Courant souhaité : 20mA</span>
+
+R = (Vcc - Vled) / I
+<span class="function">print</span>(<span class="string">f"Résistance nécessaire : {R} Ω"</span>)
+<span class="comment"># Résultat : 65 Ω → utiliser 68Ω ou 100Ω</span>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        // Éléments DOM
+        const calcMode = document.getElementById('calc-mode');
+        const voltageSlider = document.getElementById('voltage-slider');
+        const resistanceSlider = document.getElementById('resistance-slider');
+        const currentSlider = document.getElementById('current-slider');
+
+        const voltageControl = document.getElementById('voltage-control');
+        const resistanceControl = document.getElementById('resistance-control');
+        const currentControl = document.getElementById('current-control');
+
+        const voltageValue = document.getElementById('voltage-value');
+        const resistanceValue = document.getElementById('resistance-value');
+        const currentInputValue = document.getElementById('current-input-value');
+
+        const resultVoltage = document.getElementById('result-voltage');
+        const resultCurrent = document.getElementById('result-current');
+        const resultResistance = document.getElementById('result-resistance');
+        const resultPower = document.getElementById('result-power');
+
+        const voltageLabel = document.getElementById('voltage-label');
+        const resistanceLabel = document.getElementById('resistance-label');
+        const currentLabel = document.getElementById('current-label');
+
+        // Couleurs des bandes de résistance
+        const band1 = document.getElementById('band1');
+        const band2 = document.getElementById('band2');
+        const band3 = document.getElementById('band3');
+
+        // Animation des électrons
+        const electrons = document.querySelectorAll('.electron');
+        let electronAnim;
+
+        function updateResistorBands(ohms) {
+            const bands = LabUtils.ResistorColors.valueToBands(ohms);
+            if (bands) {
+                band1.setAttribute('fill', bands.band1.color);
+                band2.setAttribute('fill', bands.band2.color);
+                band3.setAttribute('fill', bands.band3.color);
+            }
+        }
+
+        function formatResistance(ohms) {
+            if (ohms >= 1000000) return (ohms / 1000000).toFixed(2) + ' MΩ';
+            if (ohms >= 1000) return (ohms / 1000).toFixed(2) + ' kΩ';
+            return ohms.toFixed(2) + ' Ω';
+        }
+
+        function formatCurrent(amps) {
+            if (amps >= 1) return amps.toFixed(3) + ' A';
+            if (amps >= 0.001) return (amps * 1000).toFixed(2) + ' mA';
+            return (amps * 1000000).toFixed(2) + ' µA';
+        }
+
+        function animateElectrons(current) {
+            // Vitesse proportionnelle au courant
+            const speed = Math.max(0.5, Math.min(5, current * 100));
+
+            electrons.forEach((el, i) => {
+                const offset = i * 50;
+                el.style.animation = `moveElectron ${3 / speed}s linear infinite`;
+                el.style.animationDelay = `${-offset / 50}s`;
+            });
+        }
+
+        function calculate() {
+            const mode = calcMode.value;
+            let V, I, R;
+
+            // Récupérer les valeurs selon le mode
+            if (mode === 'current') {
+                V = parseFloat(voltageSlider.value);
+                R = parseFloat(resistanceSlider.value) * 1000; // kΩ → Ω
+                I = V / R;
+            } else if (mode === 'voltage') {
+                I = parseFloat(currentSlider.value) / 1000; // mA → A
+                R = parseFloat(resistanceSlider.value) * 1000;
+                V = I * R;
+            } else { // resistance
+                V = parseFloat(voltageSlider.value);
+                I = parseFloat(currentSlider.value) / 1000;
+                R = V / I;
+            }
+
+            // Puissance
+            const P = V * I;
+
+            // Mise à jour de l'affichage
+            voltageValue.textContent = parseFloat(voltageSlider.value).toFixed(2);
+            resistanceValue.textContent = parseFloat(resistanceSlider.value).toFixed(2);
+            currentInputValue.textContent = parseFloat(currentSlider.value).toFixed(2);
+
+            resultVoltage.textContent = V.toFixed(2) + ' V';
+            resultCurrent.textContent = formatCurrent(I);
+            resultResistance.textContent = formatResistance(R);
+
+            // Puissance avec couleur d'alerte
+            const powerMW = P * 1000;
+            resultPower.textContent = powerMW.toFixed(2) + ' mW';
+            resultPower.className = 'result-value';
+            if (powerMW > 250) {
+                resultPower.classList.add('danger');
+            } else if (powerMW > 100) {
+                resultPower.classList.add('warning');
+            }
+
+            // Mise à jour du circuit
+            voltageLabel.textContent = V.toFixed(1) + 'V';
+            resistanceLabel.textContent = formatResistance(R);
+            currentLabel.textContent = formatCurrent(I);
+
+            // Couleurs des bandes
+            updateResistorBands(R);
+
+            // Animation des électrons
+            animateElectrons(I);
+        }
+
+        function updateControlVisibility() {
+            const mode = calcMode.value;
+
+            voltageControl.style.display = mode === 'voltage' ? 'none' : 'block';
+            resistanceControl.style.display = mode === 'resistance' ? 'none' : 'block';
+            currentControl.style.display = mode === 'current' ? 'none' : 'block';
+
+            calculate();
+        }
+
+        // Event listeners
+        calcMode.addEventListener('change', updateControlVisibility);
+        voltageSlider.addEventListener('input', calculate);
+        resistanceSlider.addEventListener('input', calculate);
+        currentSlider.addEventListener('input', calculate);
+
+        // Style pour l'animation des électrons
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes moveElectron {
+                0% { transform: translateX(0); }
+                25% { transform: translateX(50px) translateY(0); }
+                50% { transform: translateX(50px) translateY(150px); }
+                75% { transform: translateX(-250px) translateY(150px); }
+                100% { transform: translateX(-250px) translateY(0); }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Initialisation
+        calculate();
+    </script>
+</body>
+</html>

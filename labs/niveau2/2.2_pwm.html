@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 2.2 - PWM | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .oscilloscope-container {
+            background: #0a0a0a;
+            border: 4px solid #333;
+            border-radius: 12px;
+            padding: 15px;
+            position: relative;
+        }
+        .oscilloscope-screen {
+            background: #001a00;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+        .oscilloscope-screen canvas {
+            display: block;
+        }
+        .scope-label {
+            position: absolute;
+            font-size: 0.7rem;
+            color: #00ff00;
+            font-family: monospace;
+        }
+        .led-demo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+            padding: 1.5rem;
+            background: #0a0a1a;
+            border-radius: 8px;
+        }
+        .pwm-led {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            transition: all 0.05s;
+        }
+        .servo-demo {
+            text-align: center;
+            padding: 1rem;
+            background: #0a0a1a;
+            border-radius: 8px;
+        }
+        .servo-arm {
+            width: 4px;
+            height: 80px;
+            background: linear-gradient(to bottom, #666, #333);
+            transform-origin: bottom center;
+            transition: transform 0.3s;
+            margin: 0 auto;
+        }
+        .servo-body {
+            width: 40px;
+            height: 25px;
+            background: #2c3e50;
+            margin: 0 auto;
+            border-radius: 3px;
+        }
+        .duty-visual {
+            display: flex;
+            height: 40px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 1rem 0;
+        }
+        .duty-on {
+            background: #27ae60;
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+        .duty-off {
+            background: #2c3e50;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 2.2</span>
+            <h1>PWM - Modulation de Largeur d'Impulsion</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="2.1_signaux_numeriques.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="2.3_portes_logiques.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Oscilloscope -->
+        <div class="card">
+            <h2>📟 Oscilloscope PWM</h2>
+
+            <div class="oscilloscope-container">
+                <div class="oscilloscope-screen">
+                    <canvas id="scope-canvas" width="500" height="200"></canvas>
+                    <span class="scope-label" style="top: 5px; left: 5px;">3.3V</span>
+                    <span class="scope-label" style="bottom: 5px; left: 5px;">0V</span>
+                    <span class="scope-label" style="top: 5px; right: 5px;" id="freq-label">1000 Hz</span>
+                </div>
+            </div>
+
+            <!-- Visualisation du duty cycle -->
+            <div style="margin-top: 1rem;">
+                <label>Visualisation du cycle :</label>
+                <div class="duty-visual">
+                    <div class="duty-on" id="duty-on-bar" style="width: 50%;">ON</div>
+                    <div class="duty-off">OFF</div>
+                </div>
+            </div>
+
+            <div class="formula">
+                Tension moyenne = Vmax × (Duty Cycle / 100)
+            </div>
+        </div>
+
+        <!-- Contrôles -->
+        <div class="card">
+            <h2>⚙️ Paramètres PWM</h2>
+            <div class="controls">
+                <div class="control-group">
+                    <label>Duty Cycle (Rapport cyclique) :</label>
+                    <div class="value-display"><span id="duty-val">50</span> %</div>
+                    <input type="range" id="duty" min="0" max="100" step="1" value="50">
+                </div>
+
+                <div class="control-group">
+                    <label>Fréquence :</label>
+                    <div class="value-display"><span id="freq-val">1000</span> Hz</div>
+                    <input type="range" id="frequency" min="1" max="5000" step="1" value="1000">
+                </div>
+            </div>
+
+            <div class="results">
+                <div class="result-row">
+                    <span class="result-label">Tension moyenne</span>
+                    <span class="result-value" id="res-vavg">1.65 V</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Période</span>
+                    <span class="result-value" id="res-period">1.00 ms</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Temps ON</span>
+                    <span class="result-value" id="res-ton">0.50 ms</span>
+                </div>
+                <div class="result-row">
+                    <span class="result-label">Temps OFF</span>
+                    <span class="result-value" id="res-toff">0.50 ms</span>
+                </div>
+            </div>
+
+            <!-- Presets -->
+            <h3 style="margin-top: 1rem;">Presets rapides</h3>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button class="btn btn-secondary" onclick="setPreset(0, 1000)">0%</button>
+                <button class="btn btn-secondary" onclick="setPreset(25, 1000)">25%</button>
+                <button class="btn btn-secondary" onclick="setPreset(50, 1000)">50%</button>
+                <button class="btn btn-secondary" onclick="setPreset(75, 1000)">75%</button>
+                <button class="btn btn-secondary" onclick="setPreset(100, 1000)">100%</button>
+            </div>
+        </div>
+
+        <!-- Applications -->
+        <div class="card full-width">
+            <h2>💡 Applications du PWM</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem;">
+                <!-- LED Dimming -->
+                <div>
+                    <h3>💡 Variateur de LED</h3>
+                    <div class="led-demo">
+                        <div class="pwm-led" id="pwm-led"></div>
+                        <div>
+                            <div style="font-size: 2rem; font-weight: bold;" id="brightness-percent">50%</div>
+                            <div style="color: var(--text-muted);">Luminosité</div>
+                        </div>
+                    </div>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">
+                        L'œil perçoit une luminosité moyenne grâce à la persistance rétinienne.
+                    </p>
+                </div>
+
+                <!-- Servo -->
+                <div>
+                    <h3>🎯 Contrôle Servo</h3>
+                    <div class="servo-demo">
+                        <div style="position: relative; height: 120px;">
+                            <div class="servo-arm" id="servo-arm"></div>
+                            <div class="servo-body"></div>
+                        </div>
+                        <div style="margin-top: 0.5rem;">
+                            <span id="servo-angle">90°</span>
+                        </div>
+                        <input type="range" id="servo-control" min="0" max="180" value="90" style="width: 100%; margin-top: 0.5rem;">
+                    </div>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">
+                        Fréquence fixe 50Hz, position contrôlée par largeur d'impulsion (1-2ms).
+                    </p>
+                </div>
+
+                <!-- Motor Speed -->
+                <div>
+                    <h3>⚙️ Vitesse Moteur</h3>
+                    <div style="text-align: center; padding: 1rem; background: #0a0a1a; border-radius: 8px;">
+                        <div style="width: 80px; height: 80px; margin: 0 auto; border: 4px solid #666; border-radius: 50%; position: relative;">
+                            <div id="motor-blade" style="position: absolute; top: 50%; left: 50%; width: 60px; height: 4px; background: #888; transform-origin: left center; transform: translateY(-50%);">
+                            </div>
+                        </div>
+                        <div style="margin-top: 0.5rem; font-size: 1.5rem; font-weight: bold;">
+                            <span id="motor-speed">50</span>%
+                        </div>
+                    </div>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">
+                        La vitesse moyenne du moteur est proportionnelle au duty cycle.
+                    </p>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">📊 PWM pour Servo-moteur</h3>
+            <div class="info-box">
+                <p>Un servo standard utilise une fréquence de <strong>50 Hz</strong> (période = 20ms) avec :</p>
+                <ul>
+                    <li><strong>1.0 ms</strong> (5% duty) → 0°</li>
+                    <li><strong>1.5 ms</strong> (7.5% duty) → 90°</li>
+                    <li><strong>2.0 ms</strong> (10% duty) → 180°</li>
+                </ul>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">🐍 Code Python</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1rem;">
+                <div>
+                    <h4>LED avec PWM</h4>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> PWMLED
+<span class="keyword">from</span> time <span class="keyword">import</span> sleep
+
+led = PWMLED(<span class="number">17</span>)
+
+<span class="comment"># Luminosité fixe</span>
+led.value = <span class="number">0.5</span>  <span class="comment"># 50%</span>
+
+<span class="comment"># Fondu (fade)</span>
+<span class="keyword">while True</span>:
+    <span class="keyword">for</span> i <span class="keyword">in</span> <span class="function">range</span>(<span class="number">0</span>, <span class="number">101</span>):
+        led.value = i / <span class="number">100</span>
+        sleep(<span class="number">0.02</span>)
+    <span class="keyword">for</span> i <span class="keyword">in</span> <span class="function">range</span>(<span class="number">100</span>, -<span class="number">1</span>, -<span class="number">1</span>):
+        led.value = i / <span class="number">100</span>
+        sleep(<span class="number">0.02</span>)
+                    </div>
+                </div>
+
+                <div>
+                    <h4>Servo-moteur</h4>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> Servo
+<span class="keyword">from</span> time <span class="keyword">import</span> sleep
+
+servo = Servo(<span class="number">17</span>)
+
+<span class="comment"># Positions</span>
+servo.min()    <span class="comment"># 0° (-1)</span>
+sleep(<span class="number">1</span>)
+servo.mid()    <span class="comment"># 90° (0)</span>
+sleep(<span class="number">1</span>)
+servo.max()    <span class="comment"># 180° (+1)</span>
+
+<span class="comment"># Position précise (-1 à +1)</span>
+servo.value = <span class="number">0.5</span>  <span class="comment"># ~135°</span>
+
+<span class="comment"># Balayage</span>
+<span class="keyword">while True</span>:
+    <span class="keyword">for</span> v <span class="keyword">in</span> <span class="function">range</span>(-<span class="number">10</span>, <span class="number">11</span>):
+        servo.value = v / <span class="number">10</span>
+        sleep(<span class="number">0.1</span>)
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">⚠️ PWM Hardware vs Software</h3>
+            <table class="truth-table">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>GPIO</th>
+                        <th>Précision</th>
+                        <th>Usage</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Hardware PWM</td>
+                        <td>GPIO 12, 13, 18, 19</td>
+                        <td>Excellente (µs)</td>
+                        <td>Servos, audio, haute fréquence</td>
+                    </tr>
+                    <tr>
+                        <td>Software PWM</td>
+                        <td>Tous les GPIO</td>
+                        <td>Moyenne (jitter possible)</td>
+                        <td>LEDs, applications non critiques</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        const canvas = document.getElementById('scope-canvas');
+        const ctx = canvas.getContext('2d');
+        const dutySlider = document.getElementById('duty');
+        const freqSlider = document.getElementById('frequency');
+        const dutyVal = document.getElementById('duty-val');
+        const freqVal = document.getElementById('freq-val');
+        const freqLabel = document.getElementById('freq-label');
+
+        const dutyOnBar = document.getElementById('duty-on-bar');
+        const resVavg = document.getElementById('res-vavg');
+        const resPeriod = document.getElementById('res-period');
+        const resTon = document.getElementById('res-ton');
+        const resToff = document.getElementById('res-toff');
+
+        const pwmLed = document.getElementById('pwm-led');
+        const brightnessPercent = document.getElementById('brightness-percent');
+        const servoArm = document.getElementById('servo-arm');
+        const servoAngle = document.getElementById('servo-angle');
+        const servoControl = document.getElementById('servo-control');
+        const motorBlade = document.getElementById('motor-blade');
+        const motorSpeed = document.getElementById('motor-speed');
+
+        let animationId;
+        let motorAnimId;
+
+        function drawPWM() {
+            const duty = parseFloat(dutySlider.value);
+            const freq = parseFloat(freqSlider.value);
+
+            const width = canvas.width;
+            const height = canvas.height;
+
+            // Clear
+            ctx.fillStyle = '#001a00';
+            ctx.fillRect(0, 0, width, height);
+
+            // Grid
+            ctx.strokeStyle = '#003300';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i < width; i += 25) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, height);
+                ctx.stroke();
+            }
+            for (let i = 0; i < height; i += 25) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(width, i);
+                ctx.stroke();
+            }
+
+            // Center line (tension moyenne)
+            const avgY = height - (height * duty / 100);
+            ctx.strokeStyle = '#ffff0044';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(0, avgY);
+            ctx.lineTo(width, avgY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // PWM Signal
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+
+            const periodPx = width / 4;
+            const highTime = periodPx * (duty / 100);
+            const lowTime = periodPx - highTime;
+            const highY = 20;
+            const lowY = height - 20;
+
+            let x = 0;
+            ctx.moveTo(0, lowY);
+
+            for (let cycle = 0; cycle < 4; cycle++) {
+                // Rise
+                ctx.lineTo(x, highY);
+                // High plateau
+                ctx.lineTo(x + highTime, highY);
+                // Fall
+                ctx.lineTo(x + highTime, lowY);
+                // Low plateau
+                ctx.lineTo(x + periodPx, lowY);
+                x += periodPx;
+            }
+
+            ctx.stroke();
+
+            // Annotations
+            ctx.fillStyle = '#00ff00';
+            ctx.font = '10px monospace';
+            if (duty > 10 && duty < 90) {
+                ctx.fillText('ON', periodPx * 0.3, highY + 15);
+                ctx.fillText('OFF', periodPx * 0.7, lowY - 5);
+            }
+        }
+
+        function updateValues() {
+            const duty = parseFloat(dutySlider.value);
+            const freq = parseFloat(freqSlider.value);
+
+            dutyVal.textContent = duty;
+            freqVal.textContent = freq;
+            freqLabel.textContent = freq + ' Hz';
+
+            // Calculs
+            const vAvg = 3.3 * duty / 100;
+            const period = 1000 / freq; // ms
+            const tOn = period * duty / 100;
+            const tOff = period - tOn;
+
+            resVavg.textContent = vAvg.toFixed(2) + ' V';
+            resPeriod.textContent = period.toFixed(3) + ' ms';
+            resTon.textContent = tOn.toFixed(3) + ' ms';
+            resToff.textContent = tOff.toFixed(3) + ' ms';
+
+            // Visual duty bar
+            dutyOnBar.style.width = duty + '%';
+            dutyOnBar.textContent = duty > 15 ? 'ON' : '';
+
+            // LED brightness
+            brightnessPercent.textContent = duty + '%';
+            const brightness = duty / 100;
+            pwmLed.style.background = `rgb(${Math.round(39 + 216 * brightness)}, ${Math.round(174 * brightness)}, ${Math.round(96 * brightness)})`;
+            pwmLed.style.boxShadow = `0 0 ${30 * brightness}px rgb(39, 174, 96)`;
+
+            // Motor speed
+            motorSpeed.textContent = duty;
+
+            drawPWM();
+        }
+
+        function setPreset(duty, freq) {
+            dutySlider.value = duty;
+            freqSlider.value = freq;
+            updateValues();
+        }
+
+        // Servo control
+        servoControl.addEventListener('input', () => {
+            const angle = parseFloat(servoControl.value);
+            servoAngle.textContent = angle + '°';
+            servoArm.style.transform = `rotate(${angle - 90}deg)`;
+        });
+
+        // Motor animation
+        function animateMotor() {
+            let rotation = 0;
+            function rotate() {
+                const speed = parseFloat(dutySlider.value) / 100;
+                rotation += speed * 10;
+                motorBlade.style.transform = `translateY(-50%) rotate(${rotation}deg)`;
+                motorAnimId = requestAnimationFrame(rotate);
+            }
+            rotate();
+        }
+
+        dutySlider.addEventListener('input', updateValues);
+        freqSlider.addEventListener('input', updateValues);
+
+        // Initialize
+        updateValues();
+        animateMotor();
+    </script>
+</body>
+</html>

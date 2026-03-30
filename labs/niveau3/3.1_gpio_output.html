@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab 3.1 - GPIO Output | Raspberry Pi Labs</title>
+    <link rel="stylesheet" href="../css/common.css">
+    <style>
+        .led-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background: var(--bg-input);
+            border-radius: 8px;
+            margin: 0.5rem 0;
+        }
+        .led-sim {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            transition: all 0.1s;
+            cursor: pointer;
+        }
+        .led-sim.off {
+            background: #333;
+            box-shadow: none;
+        }
+        .led-sim.on {
+            box-shadow: 0 0 25px var(--led-color), 0 0 50px var(--led-color);
+        }
+        .gpio-label {
+            min-width: 80px;
+            font-weight: bold;
+            color: var(--accent);
+        }
+        .pattern-btn {
+            padding: 0.5rem 1rem;
+            border: 2px solid var(--border);
+            background: var(--bg-input);
+            color: var(--text-light);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .pattern-btn:hover {
+            border-color: var(--primary);
+        }
+        .pattern-btn.active {
+            border-color: var(--accent);
+            background: rgba(0, 184, 148, 0.2);
+        }
+        .code-live {
+            background: #0d1117;
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: monospace;
+            position: relative;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .code-line {
+            padding: 2px 0;
+            transition: background 0.3s;
+        }
+        .code-line.executing {
+            background: rgba(39, 174, 96, 0.3);
+            border-left: 3px solid #27ae60;
+            padding-left: 10px;
+            margin-left: -10px;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <span class="lab-number">Lab 3.1</span>
+            <h1>GPIO Output - Contrôle de LEDs</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="../niveau2/2.4_debouncing.html">← Précédent</a>
+            <a href="../index.html">Accueil</a>
+            <a href="3.2_gpio_input.html">Suivant →</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Simulation LEDs -->
+        <div class="card">
+            <h2>💡 LEDs Virtuelles</h2>
+
+            <div id="led-container">
+                <div class="led-row">
+                    <span class="gpio-label">GPIO 17</span>
+                    <div class="led-sim off" id="led-17" style="--led-color: #ff4444; background: #ff4444;" onclick="toggleLed(17)"></div>
+                    <span style="color: var(--text-muted);">Rouge</span>
+                    <label class="switch" style="margin-left: auto;">
+                        <input type="checkbox" id="switch-17" onchange="setLed(17, this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="led-row">
+                    <span class="gpio-label">GPIO 27</span>
+                    <div class="led-sim off" id="led-27" style="--led-color: #ffcc00; background: #ffcc00;" onclick="toggleLed(27)"></div>
+                    <span style="color: var(--text-muted);">Jaune</span>
+                    <label class="switch" style="margin-left: auto;">
+                        <input type="checkbox" id="switch-27" onchange="setLed(27, this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="led-row">
+                    <span class="gpio-label">GPIO 22</span>
+                    <div class="led-sim off" id="led-22" style="--led-color: #44ff44; background: #44ff44;" onclick="toggleLed(22)"></div>
+                    <span style="color: var(--text-muted);">Vert</span>
+                    <label class="switch" style="margin-left: auto;">
+                        <input type="checkbox" id="switch-22" onchange="setLed(22, this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="led-row">
+                    <span class="gpio-label">GPIO 5</span>
+                    <div class="led-sim off" id="led-5" style="--led-color: #4444ff; background: #4444ff;" onclick="toggleLed(5)"></div>
+                    <span style="color: var(--text-muted);">Bleu</span>
+                    <label class="switch" style="margin-left: auto;">
+                        <input type="checkbox" id="switch-5" onchange="setLed(5, this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem;">
+                <button class="btn" onclick="allOn()">Tout allumer</button>
+                <button class="btn btn-secondary" onclick="allOff()">Tout éteindre</button>
+                <button class="btn btn-warning" onclick="toggleAll()">Inverser</button>
+            </div>
+        </div>
+
+        <!-- Patterns -->
+        <div class="card">
+            <h2>🎨 Patterns d'animation</h2>
+
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                <button class="pattern-btn" id="pattern-none" onclick="setPattern('none')">Stop</button>
+                <button class="pattern-btn" id="pattern-blink" onclick="setPattern('blink')">Clignotement</button>
+                <button class="pattern-btn" id="pattern-chase" onclick="setPattern('chase')">Chenillard</button>
+                <button class="pattern-btn" id="pattern-bounce" onclick="setPattern('bounce')">Ping-pong</button>
+                <button class="pattern-btn" id="pattern-random" onclick="setPattern('random')">Aléatoire</button>
+                <button class="pattern-btn" id="pattern-binary" onclick="setPattern('binary')">Compteur binaire</button>
+            </div>
+
+            <div class="control-group">
+                <label>Vitesse d'animation :</label>
+                <div class="value-display"><span id="speed-val">200</span> ms</div>
+                <input type="range" id="speed-slider" min="50" max="1000" step="50" value="200" oninput="updateSpeed()">
+            </div>
+
+            <!-- Code live -->
+            <h3 style="margin-top: 1rem;">Code en cours d'exécution</h3>
+            <div class="code-live" id="code-display">
+                <div class="code-line"><span style="color: #6272a4;"># Cliquez sur un pattern pour voir le code</span></div>
+            </div>
+        </div>
+
+        <!-- Guide -->
+        <div class="card full-width">
+            <h2>📚 Contrôle GPIO Output</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1.5rem;">
+                <div>
+                    <h3>Avec gpiozero (recommandé)</h3>
+                    <div class="code-block">
+<span class="keyword">from</span> gpiozero <span class="keyword">import</span> LED
+<span class="keyword">from</span> time <span class="keyword">import</span> sleep
+
+<span class="comment"># Créer des objets LED</span>
+rouge = LED(<span class="number">17</span>)
+jaune = LED(<span class="number">27</span>)
+vert = LED(<span class="number">22</span>)
+
+<span class="comment"># Contrôle basique</span>
+rouge.on()      <span class="comment"># Allumer</span>
+rouge.off()     <span class="comment"># Éteindre</span>
+rouge.toggle()  <span class="comment"># Inverser</span>
+
+<span class="comment"># Clignotement automatique</span>
+rouge.blink(on_time=<span class="number">0.5</span>, off_time=<span class="number">0.5</span>)
+
+<span class="comment"># Chenillard</span>
+leds = [rouge, jaune, vert]
+<span class="keyword">while True</span>:
+    <span class="keyword">for</span> led <span class="keyword">in</span> leds:
+        led.on()
+        sleep(<span class="number">0.2</span>)
+        led.off()
+                    </div>
+                </div>
+
+                <div>
+                    <h3>Avec RPi.GPIO</h3>
+                    <div class="code-block">
+<span class="keyword">import</span> RPi.GPIO <span class="keyword">as</span> GPIO
+<span class="keyword">from</span> time <span class="keyword">import</span> sleep
+
+GPIO.setmode(GPIO.BCM)
+GPIO.setwarnings(<span class="keyword">False</span>)
+
+<span class="comment"># Configurer les pins en sortie</span>
+pins = [<span class="number">17</span>, <span class="number">27</span>, <span class="number">22</span>]
+<span class="keyword">for</span> pin <span class="keyword">in</span> pins:
+    GPIO.setup(pin, GPIO.OUT)
+
+<span class="comment"># Contrôle</span>
+GPIO.output(<span class="number">17</span>, GPIO.HIGH)  <span class="comment"># Allumer</span>
+GPIO.output(<span class="number">17</span>, GPIO.LOW)   <span class="comment"># Éteindre</span>
+
+<span class="comment"># À la fin du programme</span>
+GPIO.cleanup()
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">📊 Comparaison des méthodes</h3>
+            <table class="truth-table">
+                <thead>
+                    <tr>
+                        <th>Méthode</th>
+                        <th>Syntaxe</th>
+                        <th>Avantages</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>led.on()</code></td>
+                        <td>gpiozero</td>
+                        <td>Simple, orienté objet, cleanup auto</td>
+                    </tr>
+                    <tr>
+                        <td><code>GPIO.output(pin, HIGH)</code></td>
+                        <td>RPi.GPIO</td>
+                        <td>Bas niveau, plus de contrôle</td>
+                    </tr>
+                    <tr>
+                        <td><code>led.blink()</code></td>
+                        <td>gpiozero</td>
+                        <td>Animation sans boucle, non-bloquant</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3 style="margin-top: 1.5rem;">⚡ Limites du GPIO</h3>
+            <div class="info-box warning">
+                <ul>
+                    <li><strong>Courant max par pin</strong> : 16 mA</li>
+                    <li><strong>Courant total GPIO</strong> : 50 mA</li>
+                    <li><strong>Tension</strong> : 3.3V (pas 5V !)</li>
+                    <li>Pour plus de courant, utilisez un <strong>transistor</strong></li>
+                </ul>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">🔌 Schéma de câblage</h3>
+            <div style="background: #0a0a1a; padding: 1rem; border-radius: 8px; overflow-x: auto;">
+                <pre style="color: #aaa; margin: 0; font-size: 0.85rem;">
+GPIO 17 ──[220Ω]──|>|── GND   (LED Rouge)
+GPIO 27 ──[220Ω]──|>|── GND   (LED Jaune)
+GPIO 22 ──[220Ω]──|>|── GND   (LED Verte)
+GPIO 5  ──[330Ω]──|>|── GND   (LED Bleue, Vf plus élevé)
+
+         Résistance    LED
+                       (Anode +)
+                </pre>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>Labs Interactifs Raspberry Pi | <a href="../index.html">Retour à l'accueil</a></p>
+    </footer>
+
+    <script src="../js/common.js"></script>
+    <script>
+        const leds = {
+            17: { element: document.getElementById('led-17'), switch: document.getElementById('switch-17'), state: false },
+            27: { element: document.getElementById('led-27'), switch: document.getElementById('switch-27'), state: false },
+            22: { element: document.getElementById('led-22'), switch: document.getElementById('switch-22'), state: false },
+            5: { element: document.getElementById('led-5'), switch: document.getElementById('switch-5'), state: false }
+        };
+
+        const gpioOrder = [17, 27, 22, 5];
+        let currentPattern = 'none';
+        let patternInterval = null;
+        let speed = 200;
+        let patternState = 0;
+
+        const codeDisplay = document.getElementById('code-display');
+
+        const patternCodes = {
+            none: `<div class="code-line"><span style="color: #6272a4;"># Animation arrêtée</span></div>`,
+            blink: `
+<div class="code-line"><span style="color: #ff79c6;">from</span> gpiozero <span style="color: #ff79c6;">import</span> LED</div>
+<div class="code-line"></div>
+<div class="code-line">leds = [LED(<span style="color: #bd93f9;">17</span>), LED(<span style="color: #bd93f9;">27</span>), LED(<span style="color: #bd93f9;">22</span>), LED(<span style="color: #bd93f9;">5</span>)]</div>
+<div class="code-line"></div>
+<div class="code-line" id="line-blink"><span style="color: #ff79c6;">for</span> led <span style="color: #ff79c6;">in</span> leds:</div>
+<div class="code-line" id="line-on">    led.toggle()  <span style="color: #6272a4;"># Inverser l'état</span></div>`,
+            chase: `
+<div class="code-line"><span style="color: #ff79c6;">from</span> gpiozero <span style="color: #ff79c6;">import</span> LED</div>
+<div class="code-line"><span style="color: #ff79c6;">from</span> time <span style="color: #ff79c6;">import</span> sleep</div>
+<div class="code-line"></div>
+<div class="code-line">leds = [LED(<span style="color: #bd93f9;">17</span>), LED(<span style="color: #bd93f9;">27</span>), LED(<span style="color: #bd93f9;">22</span>), LED(<span style="color: #bd93f9;">5</span>)]</div>
+<div class="code-line">i = <span style="color: #bd93f9;">0</span></div>
+<div class="code-line"></div>
+<div class="code-line" id="line-chase"><span style="color: #ff79c6;">while True</span>:</div>
+<div class="code-line" id="line-off">    leds[i].off()  <span style="color: #6272a4;"># Éteindre précédent</span></div>
+<div class="code-line">    i = (i + <span style="color: #bd93f9;">1</span>) % <span style="color: #50fa7b;">len</span>(leds)</div>
+<div class="code-line" id="line-on">    leds[i].on()   <span style="color: #6272a4;"># Allumer suivant</span></div>
+<div class="code-line">    sleep(<span style="color: #bd93f9;">0.2</span>)</div>`,
+            bounce: `
+<div class="code-line"><span style="color: #6272a4;"># Ping-pong : aller-retour</span></div>
+<div class="code-line">direction = <span style="color: #bd93f9;">1</span></div>
+<div class="code-line" id="line-bounce"></div>
+<div class="code-line" id="line-move">i += direction</div>
+<div class="code-line" id="line-check"><span style="color: #ff79c6;">if</span> i >= len(leds)-<span style="color: #bd93f9;">1</span> <span style="color: #ff79c6;">or</span> i <= <span style="color: #bd93f9;">0</span>:</div>
+<div class="code-line">    direction *= -<span style="color: #bd93f9;">1</span>  <span style="color: #6272a4;"># Inverser</span></div>`,
+            random: `
+<div class="code-line"><span style="color: #ff79c6;">import</span> random</div>
+<div class="code-line"></div>
+<div class="code-line" id="line-random"><span style="color: #ff79c6;">while True</span>:</div>
+<div class="code-line" id="line-choice">    led = random.choice(leds)</div>
+<div class="code-line" id="line-toggle">    led.toggle()</div>
+<div class="code-line">    sleep(<span style="color: #bd93f9;">0.1</span>)</div>`,
+            binary: `
+<div class="code-line"><span style="color: #6272a4;"># Compteur binaire 4 bits (0-15)</span></div>
+<div class="code-line">count = <span style="color: #bd93f9;">0</span></div>
+<div class="code-line"></div>
+<div class="code-line" id="line-binary"><span style="color: #ff79c6;">while True</span>:</div>
+<div class="code-line" id="line-bit0">    leds[<span style="color: #bd93f9;">0</span>].value = count & <span style="color: #bd93f9;">1</span>  <span style="color: #6272a4;"># bit 0</span></div>
+<div class="code-line" id="line-bit1">    leds[<span style="color: #bd93f9;">1</span>].value = (count >> <span style="color: #bd93f9;">1</span>) & <span style="color: #bd93f9;">1</span></div>
+<div class="code-line" id="line-bit2">    leds[<span style="color: #bd93f9;">2</span>].value = (count >> <span style="color: #bd93f9;">2</span>) & <span style="color: #bd93f9;">1</span></div>
+<div class="code-line" id="line-bit3">    leds[<span style="color: #bd93f9;">3</span>].value = (count >> <span style="color: #bd93f9;">3</span>) & <span style="color: #bd93f9;">1</span></div>
+<div class="code-line">    count = (count + <span style="color: #bd93f9;">1</span>) % <span style="color: #bd93f9;">16</span></div>`
+        };
+
+        function setLed(gpio, state) {
+            leds[gpio].state = state;
+            leds[gpio].element.classList.toggle('on', state);
+            leds[gpio].element.classList.toggle('off', !state);
+            leds[gpio].switch.checked = state;
+        }
+
+        function toggleLed(gpio) {
+            setLed(gpio, !leds[gpio].state);
+        }
+
+        function allOn() {
+            gpioOrder.forEach(gpio => setLed(gpio, true));
+        }
+
+        function allOff() {
+            gpioOrder.forEach(gpio => setLed(gpio, false));
+        }
+
+        function toggleAll() {
+            gpioOrder.forEach(gpio => toggleLed(gpio));
+        }
+
+        function updateSpeed() {
+            speed = parseInt(document.getElementById('speed-slider').value);
+            document.getElementById('speed-val').textContent = speed;
+            if (currentPattern !== 'none') {
+                setPattern(currentPattern);
+            }
+        }
+
+        function setPattern(pattern) {
+            // Clear previous
+            if (patternInterval) {
+                clearInterval(patternInterval);
+                patternInterval = null;
+            }
+
+            // Update buttons
+            document.querySelectorAll('.pattern-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('pattern-' + pattern).classList.add('active');
+
+            currentPattern = pattern;
+            patternState = 0;
+            allOff();
+
+            // Update code display
+            codeDisplay.innerHTML = patternCodes[pattern] || '';
+
+            if (pattern === 'none') return;
+
+            // Start pattern
+            patternInterval = setInterval(() => {
+                switch (pattern) {
+                    case 'blink':
+                        gpioOrder.forEach(gpio => toggleLed(gpio));
+                        highlightLine('line-on');
+                        break;
+
+                    case 'chase':
+                        allOff();
+                        setLed(gpioOrder[patternState], true);
+                        patternState = (patternState + 1) % gpioOrder.length;
+                        highlightLine('line-on');
+                        break;
+
+                    case 'bounce':
+                        allOff();
+                        setLed(gpioOrder[patternState], true);
+                        if (patternState >= gpioOrder.length - 1) patternDir = -1;
+                        if (patternState <= 0) patternDir = 1;
+                        patternState += patternDir;
+                        highlightLine('line-move');
+                        break;
+
+                    case 'random':
+                        const randomGpio = gpioOrder[Math.floor(Math.random() * gpioOrder.length)];
+                        toggleLed(randomGpio);
+                        highlightLine('line-toggle');
+                        break;
+
+                    case 'binary':
+                        gpioOrder.forEach((gpio, i) => {
+                            setLed(gpio, (patternState >> i) & 1);
+                        });
+                        patternState = (patternState + 1) % 16;
+                        highlightLine('line-bit' + (patternState % 4));
+                        break;
+                }
+            }, speed);
+        }
+
+        let patternDir = 1;
+
+        function highlightLine(lineId) {
+            document.querySelectorAll('.code-line').forEach(line => line.classList.remove('executing'));
+            const line = document.getElementById(lineId);
+            if (line) line.classList.add('executing');
+        }
+    </script>
+</body>
+</html>
